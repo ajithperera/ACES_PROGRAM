@@ -39,6 +39,12 @@ ZMATS = {
                'REF=UHF,MEM_SIZE=1gb,scf_conv=10)\n\n',
     'ccsd': 'H2O CCSD, STO-3G\n' + _H2O +
             '*ACES2(BASIS=STO-3G,CALC=CCSD\nREF=RHF,MEM_SIZE=1gb,cc_conv=10,scf_conv=10)\n\n',
+    # 6-31G*: 19 functions, so each integral file spans several 600-integral records.
+    'scf_631gs': 'H2O RHF SCF, 6-31G*\n' + _H2O +
+                 '*ACES2(BASIS=6-31G*,CALC=SCF\nREF=RHF,MEM_SIZE=1gb,scf_conv=10)\n\n',
+    'scf_631gs_c1': 'H2O RHF SCF, 6-31G*, no symmetry\n' + _H2O +
+                    '*ACES2(BASIS=6-31G*,CALC=SCF,SYMMETRY=OFF\n'
+                    'REF=RHF,MEM_SIZE=1gb,scf_conv=10)\n\n',
     'ccsd_c1': 'H2O CCSD, STO-3G, no symmetry\n' + _H2O +
                '*ACES2(BASIS=STO-3G,CALC=CCSD,SYMMETRY=OFF\n'
                'REF=RHF,MEM_SIZE=1gb,cc_conv=10,scf_conv=10)\n\n',
@@ -48,6 +54,7 @@ ZMATS = {
 E_SCF_RHF = -74.963319004820
 E_SCF_UHF = -74.6567025644
 E_CCSD = -75.013036960911
+E_SCF_631GS = -76.0090093395   # the same with and without symmetry
 TOL = 1e-8
 
 
@@ -297,6 +304,59 @@ def _one_electron(expect_nirrep):
           'E(SCF) rebuilt from Get1ehpy oneh')
 
 
+def _two_electron(expect_nirrep, e_ref=E_SCF_RHF):
+    """(pq|rs) from Get2ehpy: permutational symmetry, and with get_1e_ints the
+    RHF energy E = 2 tr(DH) + 2 (pq|rs) D_pq D_rs - (pr|qs) D_pq D_rs + E_nuc."""
+    pyaces.init()
+    pyaces.run_scf(0)
+    nirrep = int(scalar('NIRREP', np.int64))
+    check(nirrep == expect_nirrep, f'NIRREP={nirrep}')
+    n = int(scalar('NBASTOT', np.int64))
+    G = pyaces.get_2e_ints()
+    check(G.shape == (n, n, n, n), 'G shape')
+    for perm in ((1, 0, 2, 3), (0, 1, 3, 2), (2, 3, 0, 1)):
+        check(np.array_equal(G, G.transpose(perm)), f'G not symmetric under {perm}')
+    check(np.all(np.einsum('pqpq->pq', G) >= 0), '(pq|pq) negative')
+
+    H = pyaces.get_1e_ints('oneh')
+    C = pyaces.get_record('SCFEVCA0').reshape(n, n, order='F')
+    e = pyaces.get_record('SCFEVLA0', length=n)
+    occ = np.argsort(e)[:5]
+    D = C[:, occ] @ C[:, occ].T
+    J = np.einsum('pqrs,rs->pq', G, D)
+    K = np.einsum('prqs,rs->pq', G, D)
+    close(2 * np.sum(D * H) + np.sum(D * (2 * J - K)) + scalar('NUCREP'), e_ref,
+          'E(SCF) rebuilt from Get1ehpy and Get2ehpy')
+    # The Fock matrix built from them is diagonal in the MO basis.
+    F = H + 2 * J - K
+    check(np.abs(C.T @ F @ C - np.diag(e)).max() < 1e-7, 'C^T F C is not diagonal')
+
+    # A wrong name or dimension leaves the array alone.
+    buf = np.full(n**4, 7.0)
+    pyaces.ext().Get2ehpy('nosuch', buf, n)
+    check((buf == 7.0).all(), 'Get2ehpy wrote for an unknown name')
+    small = np.full((n - 1)**4, 7.0)
+    pyaces.ext().Get2ehpy('2elints', small, n - 1)
+    check((small == 7.0).all(), 'Get2ehpy wrote with a wrong Ndim')
+    expect_raise(MemoryError, pyaces.get_2e_ints, 1e-9)
+
+
+def test_two_electron_c2v():
+    _two_electron(4)
+
+
+def test_two_electron_c1():
+    _two_electron(1)
+
+
+def test_two_electron_631gs_c2v():
+    _two_electron(4, E_SCF_631GS)
+
+
+def test_two_electron_631gs_c1():
+    _two_electron(1, E_SCF_631GS)
+
+
 def test_one_electron_c2v():
     """Block-diagonal SO matrices; STO-3G H2O has an empty irrep (A2)."""
     _one_electron(4)
@@ -318,6 +378,10 @@ TESTS = {
     'lists': ('ccsd', test_lists),
     'one_electron_c2v': ('ccsd', test_one_electron_c2v),
     'one_electron_c1': ('ccsd_c1', test_one_electron_c1),
+    'two_electron_c2v': ('ccsd', test_two_electron_c2v),
+    'two_electron_c1': ('ccsd_c1', test_two_electron_c1),
+    'two_electron_631gs_c2v': ('scf_631gs', test_two_electron_631gs_c2v),
+    'two_electron_631gs_c1': ('scf_631gs_c1', test_two_electron_631gs_c1),
 }
 
 

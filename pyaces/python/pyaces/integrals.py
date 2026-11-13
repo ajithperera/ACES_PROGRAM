@@ -1,4 +1,6 @@
-"""AO/SO integrals of the current in-process session, from the IIII file."""
+"""AO/SO integrals of the current in-process session, from the integral files."""
+
+import os
 
 import numpy as np
 
@@ -25,3 +27,30 @@ def get_1e_ints(name):
     out = np.zeros(n * n, dtype=np.float64)
     ext().Get1ehpy(name, out, n)
     return out.reshape(n, n, order='F')
+
+
+def get_2e_ints(max_gib=4.0):
+    """Two-electron integrals (pq|rs) as a dense (nbas, nbas, nbas, nbas) array.
+
+    Chemists' notation, every permutation filled in, in the basis of
+    get_1e_ints (SO functions in irrep order with symmetry, AO without), read
+    from the IIII/IJIJ/IIJJ/IJKL files in the current directory. Run init()
+    and run_ints() (or a later stage) first. The array takes 8*nbas**4 bytes;
+    a request over max_gib GiB raises MemoryError before anything is read.
+    """
+    if ext().Getreclenpy(recname('NBASTOT')) < 1:
+        raise RuntimeError('NBASTOT is not in JOBARC; run init() first')
+    if not os.path.exists('IIII'):
+        raise RuntimeError('no IIII file in the current directory; run run_ints() first')
+    nbas = np.zeros(1, dtype=np.int64)
+    ext().IGetrecpy(recname('NBASTOT'), nbas)
+    n = int(nbas[0])
+    if 8 * n**4 > max_gib * 2**30:
+        raise MemoryError(f'(pq|rs) for {n} functions needs {8 * n**4 / 2**30:.1f} GiB '
+                          f'(max_gib={max_gib})')
+    out = np.zeros(n**4, dtype=np.float64)
+    ext().Get2ehpy('2elints', out, n)
+    if not out.any():
+        raise RuntimeError('Get2ehpy returned no integrals; the integral files are '
+                           'from another basis (see the @Get2ehpy message)')
+    return out.reshape(n, n, n, n, order='F')

@@ -22,7 +22,7 @@ from .records import (record_length, get_record, put_record,
                       STRING_RECORD_MAX)
 from .lists import (list_shape, get_list, put_list, all_irreps_length,
                     get_all_irreps, put_all_irreps)
-from .integrals import get_1e_ints
+from .integrals import get_1e_ints, get_2e_ints
 from .drivers import (init, run_ints, run_scf, run_cc, run_hbar, run_props,
                       run_pccd, run_ee, run_dirmp2, run_intgrt,
                       close_jobarc, open_jobarc)
@@ -33,7 +33,8 @@ __all__ = [
     'ext', 'run', 'Result', 'CalculationError', 'ENTRY_POINTS', 'iuhf_from_zmat',
     'record_length', 'get_record', 'put_record', 'get_string_record',
     'put_string_record', 'STRING_RECORD_MAX', 'list_shape', 'get_list',
-    'put_list', 'all_irreps_length', 'get_all_irreps', 'put_all_irreps', 'get_1e_ints', 'init', 'run_ints',
+    'put_list', 'all_irreps_length', 'get_all_irreps', 'put_all_irreps',
+    'get_1e_ints', 'get_2e_ints', 'init', 'run_ints',
     'run_scf', 'run_cc', 'run_hbar',
     'run_props', 'run_pccd', 'run_ee', 'run_dirmp2', 'run_intgrt',
     'close_jobarc', 'open_jobarc', 'moio',
