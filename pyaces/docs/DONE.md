@@ -15,6 +15,22 @@ Items that came from [TODO.md](TODO.md) keep their number (`T-<n>`); work that w
 
 ---
 
+### T-18, T-19, T-20. Size checks for whole lists and character records; unused glue removed (2026-11-13)
+- **Commits:** `3c582a62` (code), `8915be45` (TODO and manual)
+- **What changed:**
+  - T-18: `Getallpy`/`Putallpy` passed the caller's `Ndim` straight to `getall`/`putall`, whose length check is compiled only with `_DASSERT`, so a short array was written past its end. New f2py function `Getalldimpy(irrep, list)` works out the length the way `getall` walks the list (`IRPDPD` by `ISYTYP`) and returns -1 if a block it would read is missing or has another shape. `Getallpy`/`Putallpy` check it and do nothing for a short array. Python: `all_irreps_length()`; `get_all_irreps(lst, irrep, size=None)` sizes itself; both whole-list functions raise `KeyError`/`ValueError` (28 exposed functions).
+  - T-19: `get_string_record` checks the record exists and is long enough (a longer request is fatal in `getrec`), and `nbytes` defaults to the whole record. The character-record limit is now 8192 bytes, the 1024-word buffer `getcrec`/`putcrec` use (`Cgetrecpy` returned at most 1024, so `EVCSYMAF` could not be read past 128 basis functions). `Cputrecpy` rejects a length outside 1..8192 or longer than the string; `put_string_record` raises first. `STRING_RECORD_MAX` is exported.
+  - T-20: removed `get1epy.F`, `getlstpy_dbg.F`, `returnpy.F`; nothing referenced them.
+  - API tests: `records` and `lists` cover the new paths (default sizes, a padded size, short sizes, missing lists and records, `Getallpy` leaving a short array alone, `put_all_irreps` round trip, a 2850-byte string record).
+- **Verification:**
+  - Local (ifort 2024.0): audit 245 (the same as the build before the change), pyaces 60/60 with every `got=` value unchanged, py-api 8/8.
+  - ccsd (ifx 2023.2, PBS 8747): audit 269, aces2 185/185, pyaces 60/60, py-api 8/8. All 60 `got=` values are the same as the local run.
+- **Open / notes:**
+  - f2py drops the trailing padding of a character output, so `get_string_record` can return fewer than `nbytes` bytes. The first version of the test expected 32 bytes and failed; the docstring now says so.
+  - The audit's one NEW entry, `newlst_` (the .so takes vee's, pdens expects vcceh's), was already in the 2026-11-06 build after the upstream merge (local 244→245, ccsd 268→269). Not looked into yet.
+  - aces2 now has 185 fast cases (upstream added some); the TODO's "aces2 158/158" criterion means the whole suite.
+  - `pyaces.moio` lists numbers 901, 1901, 4901 and the like, but MO-list numbers stop at 500 (`_MAX_IO_FAMS`); they look like list and column run together. Not changed.
+
 ### T-17. API unit tests (2026-10-30)
 - **Commits:** `22ef0230`
 - **What changed:**

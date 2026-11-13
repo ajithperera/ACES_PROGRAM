@@ -25,9 +25,6 @@ For background and rationale, see the [improvement plan](pyaces_improvements_en.
 |---|---|---|---|---|---|
 | T-01 | Per-module partial links that resolve names as the classic build does | correctness | high | large | 4 |
 | T-08 | Incremental build | build | low | large | 4 |
-| T-18 | Size checks in `get_all_irreps`/`put_all_irreps` | correctness | high | small | 5 |
-| T-19 | Length and existence checks in `get_string_record` | correctness | high | small | 5 |
-| T-20 | Remove glue sources nothing uses | cleanup | medium | small | 5 |
 | T-21 | Fix `Get2ehpy`, add `get_2e_ints` | correctness | medium | medium | 6 |
 | T-22 | ECPDATA in the `run()` and suite work directories | usability | medium | small | 6 |
 | T-23 | Check the order of in-process stage calls | safety | medium | small | 6 |
@@ -84,26 +81,7 @@ T-02 was finished together with T-14's `pyaces.run()`. See [DONE.md](DONE.md).
 
 ## Stage 5 — second review (2026-11-13): small, immediate payoff
 
-### T-18. Size checks in `get_all_irreps`/`put_all_irreps`
-- **Priority / size:** high / small
-- **Problem:** `size` comes from the caller and nothing checks it. `A2_getall`'s check sits inside `#ifdef _DASSERT`, which the pyaces build leaves off, so a `size` that is too small writes past the array. `put_all_irreps` does not check the length either.
-- **To do:** compute the total length from `list_shape()` over the irreps, make `size` optional, and raise `ValueError`/`KeyError` for a wrong size or a missing list.
-- **Done when:** the API tests cover the computed size and the error paths.
-- **Files:** `pyaces/python/pyaces/lists.py`, `pyaces/tests/api_cases.py`
-
-### T-19. Length and existence checks in `get_string_record`
-- **Priority / size:** high / small
-- **Problem:** with `nbytes` over 1024 `Cgetrecpy` calls `aces_exit(1)` and ends the interpreter. A missing record, or one shorter than requested, is not checked.
-- **To do:** check the 1024 limit and `record_length()` in Python first.
-- **Done when:** an API test sees all three error paths as exceptions.
-- **Files:** `pyaces/python/pyaces/records.py`, `pyaces/tests/api_cases.py`
-
-### T-20. Remove glue sources nothing uses
-- **Priority / size:** medium / small
-- **Problem:** `get1epy.F` (an old copy that still has the defects fixed in T-05), `getlstpy_dbg.F` (debug code that prints list 91) and `returnpy.F` are linked but neither exposed nor called.
-- **To do:** confirm nothing calls them and delete them; fix the file lists in the docs.
-- **Done when:** the common criteria, with no new audit entries.
-- **Files:** `pyaces/a2_pyf/`, developer manual
+The stage 5 items (T-18, T-19, T-20) were finished on 2026-11-13. See [DONE.md](DONE.md).
 
 ## Stage 6 — second review: defects and usability
 
