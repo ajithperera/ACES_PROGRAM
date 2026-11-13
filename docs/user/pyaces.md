@@ -91,7 +91,7 @@ or reads; record names are 8 characters, padded with blanks):
 | `Getlstdimpy(left, right)` | Rows and columns of a list (0, 0 if it does not exist) |
 | `Getallpy(dest, irrep, right)`, `Putallpy(...)` | A whole list |
 | `Getalldimpy(irrep, right)` | Length of a whole list (-1 if it does not exist); `Getallpy`/`Putallpy` do nothing when `dest` is shorter |
-| `Get1ehpy(name, dest, n)`, `Get2ehpy(name, dest, n)` | One- and two-electron integrals as dense arrays (with symmetry, the one-electron matrix is in the SO basis, block diagonal by irrep) |
+| `Get1ehpy(name, dest, n)`, `Get2ehpy(name, dest, n)` | One- and two-electron integrals as dense arrays (with symmetry both are in the SO basis, functions in irrep order; the one-electron matrix is block diagonal by irrep). In Python, `pyaces.get_1e_ints(name)` and `pyaces.get_2e_ints()` return them shaped |
 
 For example, the job flags:
 
