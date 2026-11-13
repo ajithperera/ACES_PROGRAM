@@ -56,6 +56,14 @@ def check(cond, what):
         raise AssertionError(what)
 
 
+def expect_raise(exc, f, *args, **kwargs):
+    try:
+        f(*args, **kwargs)
+    except exc:
+        return
+    raise AssertionError(f'{f.__name__}{args} did not raise {exc.__name__}')
+
+
 def close(got, ref, what, tol=TOL):
     check(abs(got - ref) <= tol, f'{what}: got {got!r}, expected {ref!r} (tol {tol})')
 
@@ -105,6 +113,21 @@ def test_records():
     # Counted in 8-byte words, as aces2's putcrec does (it was 7 words, then
     # 4-byte ones, and only the first 8 characters were stored).
     check(pyaces.record_length('PYTESTC1') == 4, f"PYTESTC1 is {pyaces.record_length('PYTESTC1')} words")
+    # nbytes defaults to the whole record (padded to 4 words); a missing
+    # record, a request past the end and a record over the limit raise
+    # instead of ending the process (T-19).
+    # (f2py drops the padding after the string, so this is s itself.)
+    check(pyaces.get_string_record('PYTESTC1') == s, 'string record, default nbytes')
+    check(pyaces.get_string_record('PYTESTC1', 32) == s, 'string record, nbytes = whole record')
+    expect_raise(KeyError, pyaces.get_string_record, 'NOSUCHRC', 8)
+    expect_raise(ValueError, pyaces.get_string_record, 'PYTESTC1', 33)
+    expect_raise(ValueError, pyaces.put_string_record, 'PYTESTC2',
+                 b'x' * (pyaces.STRING_RECORD_MAX + 1))
+    expect_raise(ValueError, pyaces.put_string_record, 'PYTESTC2', b'')
+    # Longer than the 1024 characters Cgetrecpy used to be limited to.
+    big = bytes(range(32, 127)) * 30
+    pyaces.put_string_record('PYTESTC2', big)
+    check(pyaces.get_string_record('PYTESTC2', len(big)) == big, 'long string record round trip')
 
     # Records survive closing and reopening JOBARC.
     pyaces.close_jobarc()
@@ -189,6 +212,27 @@ def test_lists():
     check(np.array_equal(whole, pyaces.get_all_irreps(lst, 1, whole.size)),
           'irrep-by-irrep get_list differs from get_all_irreps')
     check(np.abs(whole).max() > 1e-3, 'T2 amplitudes are all zero')
+
+    # get_all_irreps sizes itself (T-18); a short size, a missing list or a
+    # symmetry out of range raise, and Getallpy leaves a short array alone
+    # (getall used to run past its end).
+    check(pyaces.all_irreps_length(lst, 1) == whole.size, 'all_irreps_length')
+    check(np.array_equal(pyaces.get_all_irreps(lst, 1), whole), 'get_all_irreps, default size')
+    padded = pyaces.get_all_irreps(lst, 1, whole.size + 3)
+    check(np.array_equal(padded[:whole.size], whole) and not padded[whole.size:].any(),
+          'get_all_irreps with a larger size')
+    expect_raise(ValueError, pyaces.get_all_irreps, lst, 1, whole.size - 1)
+    expect_raise(KeyError, pyaces.get_all_irreps, 499, 1)
+    expect_raise(KeyError, pyaces.get_all_irreps, lst, nirrep + 1)
+    check(pyaces.all_irreps_length(lst, 0) is None, 'symmetry 0 has a length')
+    buf = np.full(whole.size - 1, 7.0)
+    pyaces.ext().Getallpy(buf, 1, lst)
+    check((buf == 7.0).all(), 'Getallpy wrote into a too-short array')
+    expect_raise(ValueError, pyaces.put_all_irreps, whole[:-1], lst, 1)
+    pyaces.put_all_irreps(2 * whole, lst, 1)
+    check(np.array_equal(pyaces.get_all_irreps(lst, 1), 2 * whole), 'put_all_irreps did not write')
+    pyaces.put_all_irreps(whole, lst, 1)
+    check(np.array_equal(pyaces.get_all_irreps(lst, 1), whole), 'put_all_irreps did not restore')
 
     check(pyaces.list_shape(lst, 9) is None, 'irrep 9 exists')
     nr, nc = pyaces.list_shape(lst, 1)

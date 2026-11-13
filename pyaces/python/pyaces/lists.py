@@ -3,8 +3,9 @@
 List numbers are in pyaces.moio. A list is addressed as MOIO(irrep, list):
 aces2py.Getlstpy/Putlstpy take the irrep of the columns as Left_index and the
 list number as Right_index; their Irrep argument is not used. get_list and
-put_list check the request against list_shape() and raise ValueError, where
-aces2py would only print a message and do nothing.
+put_list check the request against list_shape(), and get_all_irreps and
+put_all_irreps against all_irreps_length(); they raise KeyError or ValueError
+where aces2py would only print a message and do nothing.
 """
 
 import numpy as np
@@ -54,9 +55,30 @@ def put_list(values, lst, irrep, first_column, n_columns):
     ext().Putlstpy(a, first_column, n_columns, 0, irrep, lst)
 
 
-def get_all_irreps(lst, irrep, size):
-    """Read every irrep block of list lst with total symmetry irrep."""
-    out = np.zeros(size, dtype=np.float64)
+def all_irreps_length(lst, irrep):
+    """Total length of every irrep block of list lst with overall symmetry
+    irrep, or None if the list (or a block getall would read) does not exist."""
+    n = int(ext().Getalldimpy(irrep, lst))
+    return None if n < 0 else n
+
+
+def _check_all(lst, irrep, size):
+    n = all_irreps_length(lst, irrep)
+    if n is None:
+        raise KeyError(f'MO list {lst} with symmetry {irrep} does not exist')
+    if size is not None and size < n:
+        raise ValueError(f'size {size} is too small; list {lst} with symmetry '
+                         f'{irrep} has {n} elements')
+    return n
+
+
+def get_all_irreps(lst, irrep, size=None):
+    """Read every irrep block of list lst with total symmetry irrep.
+
+    size defaults to exactly the list's length (all_irreps_length).
+    """
+    n = _check_all(lst, irrep, size)
+    out = np.zeros(n if size is None else size, dtype=np.float64)
     ext().Getallpy(out, irrep, lst)
     return out
 
@@ -64,4 +86,5 @@ def get_all_irreps(lst, irrep, size):
 def put_all_irreps(values, lst, irrep):
     """Write every irrep block of list lst with total symmetry irrep."""
     a = np.ascontiguousarray(values, dtype=np.float64).ravel()
+    _check_all(lst, irrep, a.size)
     ext().Putallpy(a, irrep, lst)

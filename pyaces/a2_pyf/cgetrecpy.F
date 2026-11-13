@@ -6,7 +6,8 @@
       Integer*8 Length
       Character*6 File
       Character*8 Name
-      Character*1024 Dest
+C 8192 characters is what a2_getcrec's buffer holds (1024 8-byte words).
+      Character*8192 Dest
 Cf2py intent(out) Dest
 
       Dest = " "
