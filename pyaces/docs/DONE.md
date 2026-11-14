@@ -15,6 +15,19 @@ Items that came from [TODO.md](TODO.md) keep their number (`T-<n>`); work that w
 
 ---
 
+### T-22. ECPDATA in the `run()` and suite work directories; ecplib's SYMEQV (2026-11-14)
+- **Commits:** `cec31444` (code), `64d34b5f` (manual and user chapter)
+- **What changed:**
+  - `run(..., ecpdata=None)` links ECPDATA into the work directory under that name (vmol and ecplib open `ECPDATA` for `ECP=ON`); by default the ECPDATA next to GENBAS if there is one, and a path that does not exist is a `FileNotFoundError`. `pyaces_suite_runner.py` and `tests/run_api_tests.py` link it too. Before, an ECP run stopped in `ECPGET` (no ECPDATA).
+  - With ECPDATA in place vscf still stopped: `ECP1INTS` was 36 words, it expected 136 (Cl2 SBKJC, 16 functions). In the one .so ecplib's `ECP_MAIN` called joda's `SYMEQV`, which gives 0 for a generating atom and that atom's number for the others, where ecplib's gives each atom's orbit index; so `ECP_int_driver` covered only the second of the two Cl atoms. `rename joda symeqv_` in `tools/localize.txt` (joda's `mkvmol` keeps its own, ecplib gets its own; `ecp_grdint_main` calls it too). ecplib is a library module with no `ACES_LINK_LISTS` entry, so the collision audit did not see the call; the audit count did not change.
+  - API tests `ecp_scf` (in process: SCF against xaces2, `ECP1INTS` is 136 words) and `ecp_run` (`run('cc')` against xaces2, a missing `ecpdata` path raises, a GENBAS with no ECPDATA beside it links nothing and the run fails). References from xaces2: E(SCF) −29.2791196399, E(CCSD) −29.357525419132. 14 API tests.
+- **Verification:**
+  - Local (ifort 2024.0): audit 245, pyaces 60/60 with every `got=` value unchanged; the ECP tests agree with xaces2 to 2e-11 (SCF) and 3e-13 (CCSD).
+  - ccsd (ifx 2023.2, PBS 8764, pyaces only): audit 269, pyaces 60/60, py-api 14/14. All 60 `got=` values are the same as the local run.
+- **Open / notes:**
+  - Without ECPDATA vmol's `open` leaves an empty `ECPDATA` file in the work directory; the first version of `ecp_run` checked that the file did not exist and failed.
+  - Library modules (ecplib, libr, tools, ...) remain invisible to the audit; other calls of this kind can only be found by a test on that path.
+
 ### T-21. `Get2ehpy` fixed, `get_2e_ints` (2026-11-13)
 - **Commits:** `3d7783a0` (code), `a67afb49` (manual and user chapter)
 - **What changed:**
