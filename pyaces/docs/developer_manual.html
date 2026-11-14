@@ -267,7 +267,7 @@ The build extracts each of these archives with <code>ar x</code> into a temporar
 and repacks them as <code>build/patched_libs/lib&lt;mod&gt;.a</code>. aces2's own <code>.a</code> files are not modified.</p>
 
 <h3>5.2 <code>tools/localize.txt</code>: renaming the losing copy</h3>
-<p>Each <code>rename &lt;module&gt; &lt;symbol&gt;</code> line in <code>tools/localize.txt</code> (60 today, each with its reason) becomes a <code>module:symbol</code> pair in build.sh's <code>EXTRA_LOCALIZE_SYMBOLS</code>, and each <code>extract &lt;module&gt;</code> line an entry of <code>EXTRA_LOCALIZE_MODULES</code>. For each pair the build applies
+<p>Each <code>rename &lt;module&gt; &lt;symbol&gt;</code> line in <code>tools/localize.txt</code> (63 today, each with its reason) becomes a <code>module:symbol</code> pair in build.sh's <code>EXTRA_LOCALIZE_SYMBOLS</code>, and each <code>extract &lt;module&gt;</code> line an entry of <code>EXTRA_LOCALIZE_MODULES</code>. For each pair the build applies
 <code>objcopy --redefine-sym sym=pyaces_&lt;mod&gt;_sym</code> to <b>every object</b> in that module's archive. The definition and the module's own calls are renamed together,
 so the losing module keeps using its own implementation under the new name, and the original name is left to the winner.</p>
 <div class="warn"><b>Rule</b>: a rename only takes effect if its module is extracted, i.e. in <code>MAIN_COLLISION_MODULES</code> or on an <code>extract</code> line. Before patching, the build checks every pair: if the module is not extracted, or its archive defines no <code>T</code> symbol of that name, the build stops with <code>tools/localize.txt has renames that cannot be applied</code>. Keep extract lines that have no rename of their own (libr2): repacking an archive reorders its members, which can change which duplicate wins.</div>
@@ -287,6 +287,7 @@ so the losing module keeps using its own implementation under the new name, and 
 <tr><td><code>CHECK_T2</code>, <code>INITIN/INITSN/DIISLST/DODIIS0</code></td><td>ringcc / lambda</td><td>vcc used other modules' DIIS and initialisation routines</td></tr>
 <tr><td><code>ABCD</code> (COMMON shadow)</td><td>intgrt</td><td>Every KS case faulted on instruction fetch (section 5.4)</td></tr>
 <tr><td><code>getdt1</code>, <code>fndmaxs</code>, <code>t2l2rng</code>, <code>r1l2y2c</code></td><td>vcc, vee, lcct, lcct</td><td>The winner depended on link order (make 4.2 vs 4.3); pinned in eab3c4e6</td></tr>
+<tr><td><code>SYMEQV</code></td><td>joda</td><td>ecplib's ECP_MAIN got joda's copy (0 for a generating atom, not the orbit index), so ECP1INTS covered one of two equivalent atoms and vscf stopped on its length (T-22). ecplib is a library module, so the audit did not see it</td></tr>
 </table>
 <p class="small">The cause and diagnosis of each entry are recorded next to its entry in <code>tools/localize.txt</code>.</p>
 
@@ -357,7 +358,7 @@ python3 tools/collision_audit.py --calls    # fail if a pyaces call binds to dat
   <li>Rebuild pyaces and confirm the NEW entry is gone and no other symbol flipped. Adding a module to the processed set can change how its other symbols resolve.</li>
   <li>Update the baseline with <code>--update</code> only after the suite has passed.</li>
 </ol>
-<div class="warn"><b>The baseline is not a to-do list</b>: its 296 entries are known, accepted differences. Renaming 42 "safe-looking" entries in one pass once dropped the suite from 45 to 31 PASS. Also, <code>ACES_LINK_LISTS</code> only covers modules that build executables, so callers inside library modules (libr, libr2, tools, acescore, …) are invisible to the audit. Calls from pyaces's own objects into COMMON blocks are covered separately by <code>--calls</code>.</div>
+<div class="warn"><b>The baseline is not a to-do list</b>: its 296 entries are known, accepted differences. Renaming 42 "safe-looking" entries in one pass once dropped the suite from 45 to 31 PASS. Also, <code>ACES_LINK_LISTS</code> only covers modules that build executables, so callers inside library modules (libr, libr2, tools, acescore, ecplib, …) are invisible to the audit; ecplib's call to SYMEQV was one (T-22). Calls from pyaces's own objects into COMMON blocks are covered separately by <code>--calls</code>.</div>
 </section>
 
 <!-- ============================ 7 ============================ -->
@@ -432,7 +433,7 @@ f2py wraps those arrays as "input", so if the dtype or memory layout is wrong it
 # aces2py is found in pyaces/Main/build, or in $PYACES_EXT_DIR</code></pre>
 <table>
 <tr><th style="width:36%">Function</th><th>What it does</th></tr>
-<tr><td><code>run(method, zmat, genbas, iuhf=None, record="TOTENERG", workdir=None, timeout=None, keep=False)</code></td><td>Runs one calculation in a child process (<code>pyaces_run_case.py</code>, including its FNO handling) and returns <code>Result(value, record, workdir, log)</code>. <code>method</code> is <code>scf</code>, <code>cc</code>, <code>ee</code>, <code>pccd</code>, <code>dirmp2</code>, <code>ks</code>, <code>hbar</code> or <code>props</code>; <code>zmat</code> is text or a path; <code>iuhf</code> is guessed from REF/REFERENCE and QRHF. Any failure, including an ACES II <code>aces_exit</code> or a crash, raises <code>CalculationError</code> (with <code>status</code>, <code>returncode</code>, <code>workdir</code>, <code>log_tail</code>) and the caller keeps running.</td></tr>
+<tr><td><code>run(method, zmat, genbas, iuhf=None, record="TOTENERG", workdir=None, timeout=None, keep=False, ecpdata=None)</code></td><td>Runs one calculation in a child process (<code>pyaces_run_case.py</code>, including its FNO handling) and returns <code>Result(value, record, workdir, log)</code>. <code>method</code> is <code>scf</code>, <code>cc</code>, <code>ee</code>, <code>pccd</code>, <code>dirmp2</code>, <code>ks</code>, <code>hbar</code> or <code>props</code>; <code>zmat</code> is text or a path; <code>iuhf</code> is guessed from REF/REFERENCE and QRHF; <code>ecpdata</code> is linked into the work directory as <code>ECPDATA</code> (the name vmol and ecplib open for <code>ECP=ON</code>), by default the ECPDATA next to GENBAS if there is one, and a path that does not exist is a <code>FileNotFoundError</code>. Any failure, including an ACES II <code>aces_exit</code> or a crash, raises <code>CalculationError</code> (with <code>status</code>, <code>returncode</code>, <code>workdir</code>, <code>log_tail</code>) and the caller keeps running.</td></tr>
 <tr><td><code>init()</code>, <code>run_scf(iuhf)</code>, <code>run_cc</code>, <code>run_hbar</code>, <code>run_ee</code>, <code>run_pccd</code>, <code>run_dirmp2</code>, <code>run_intgrt</code>, <code>run_props</code>, <code>run_ints</code>, <code>close_jobarc()</code>, <code>open_jobarc()</code></td><td>In-process drivers: the same calls as section 7.3, same rules (one calculation per process, an ACES II error ends the process).</td></tr>
 <tr><td><code>record_length(name)</code>, <code>get_record(name, dtype=float64)</code>, <code>put_record(name, values)</code>, <code>get_string_record(name, nbytes=None)</code>, <code>put_string_record(name, data)</code></td><td>JOBARC records with names padded for you. <code>get_record</code> and <code>get_string_record</code> size the result from the record and raise <code>KeyError</code> for a missing record instead of letting aces2py end the process. The string functions raise <code>ValueError</code> for a request longer than the record or than <code>STRING_RECORD_MAX</code> (8192 bytes).</td></tr>
 <tr><td><code>list_shape(lst, irrep)</code>, <code>get_list(lst, irrep, first_column, n_columns, size=None)</code>, <code>put_list</code>, <code>all_irreps_length(lst, irrep)</code>, <code>get_all_irreps(lst, irrep, size=None)</code>, <code>put_all_irreps</code></td><td>MO lists (7.5). <code>list_shape</code> returns <code>(rows, columns)</code> or <code>None</code>, and <code>all_irreps_length</code> the whole list's length or <code>None</code>; <code>get_list</code> and <code>get_all_irreps</code> size their arrays from them by default. All four read/write functions raise <code>KeyError</code> for a missing list and <code>ValueError</code> for a bad column range or a short array, where aces2py would only print a message.</td></tr>
@@ -456,14 +457,14 @@ except pyaces.CalculationError as e:
 
 <h3>8.1 Runtime environment</h3>
 <ul>
-  <li><b>Working directory</b>: must contain <code>ZMAT</code> and <code>GENBAS</code>. ACES writes JOBARC, JAINDX, IIII/IJIJ/IIJJ/IJKL, MOINTS, MOABCD, MOL, NEWMOS and others into the same directory. Memory size comes from the ZMAT keywords.</li>
+  <li><b>Working directory</b>: must contain <code>ZMAT</code> and <code>GENBAS</code>, and <code>ECPDATA</code> for <code>ECP=ON</code>. ACES writes JOBARC, JAINDX, IIII/IJIJ/IIJJ/IJKL, MOINTS, MOABCD, MOL, NEWMOS and others into the same directory. Memory size comes from the ZMAT keywords.</li>
   <li><b>Libraries</b>: the Intel runtime and MKL are needed. Load the same module set as for the build, or set <code>LD_LIBRARY_PATH</code>. Otherwise the import fails with <code>libmkl_intel_ilp64.so.2: cannot open shared object file</code>.</li>
   <li><b>Import path</b>: put <code>pyaces/Main/build</code> on <code>sys.path</code> or <code>PYTHONPATH</code>.</li>
 </ul>
 
 <h3>8.2 Basic usage</h3>
 <pre><code>import os, sys, numpy as np
-os.chdir("/path/to/workdir")                 # contains ZMAT and GENBAS
+os.chdir("/path/to/workdir")                 # contains ZMAT and GENBAS (and ECPDATA)
 sys.path.insert(0, "/path/to/ACES_PROGRAM/pyaces/Main/build")
 import aces2py
 
@@ -522,7 +523,7 @@ cd pyaces && python3 pyaces_suite_runner.py 010a 117b   # selected cases only</c
 <ul>
   <li>Case input: <code>aces2/tests/fast/cases/&lt;name&gt;/ZMAT</code>; basis: <code>basis/GENBAS</code>. The suite checks energies; the API tests in <code>pyaces/tests</code> (section 9.5) check the rest.</li>
   <li>Working directory: <code>$PYACES_SUITE_RUN_DIR/&lt;name&gt;</code>, by default <code>pyaces/suite_run</code> (untracked). On HiPerGator, <code>run_tests.sh</code> points it at the <code>/blue/...</code> scratch filesystem.</li>
-  <li>Each case gets a fresh directory with ZMAT copied in and GENBAS symlinked, then <code>pyaces_run_case.py</code> runs with a 300-second limit. Log: <code>&lt;dir&gt;/run.log</code>; summary: <code>$RUN_DIR/summary.tsv</code>.</li>
+  <li>Each case gets a fresh directory with ZMAT copied in and GENBAS and ECPDATA symlinked, then <code>pyaces_run_case.py</code> runs with a 300-second limit. Log: <code>&lt;dir&gt;/run.log</code>; summary: <code>$RUN_DIR/summary.tsv</code>.</li>
   <li>Local workstation: <code>OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 taskset -c 20-23 flock -s /tmp/qtoy-bench.lock ./run_tests.sh pyaces</code>. ccsd server: <code>qsub build_logs/test_ccsd.pbs</code>.</li>
 </ul>
 
@@ -575,6 +576,7 @@ cd pyaces && python3 tests/run_api_tests.py lists     # one test
 <tr><td><code>lists</code></td><td>After <code>run_cc</code>: list 46 read irrep by irrep and column by column equals <code>get_all_irreps</code>; <code>list_shape</code>; <code>KeyError</code>/<code>ValueError</code> for bad requests; <code>Getlstpy</code> leaves a short array alone; <code>put_list</code> round trip; <code>get_all_irreps</code> with its own size, a larger one and a short one, missing lists, <code>Getallpy</code> leaves a short array alone, <code>put_all_irreps</code> round trip</td></tr>
 <tr><td><code>one_electron_c2v</code>, <code>one_electron_c1</code></td><td><code>get_1e_ints</code>: symmetric, block diagonal by irrep (C<sub>2v</sub> STO-3G H<sub>2</sub>O has an empty A<sub>2</sub>), <code>C<sup>T</sup>SC = 1</code>, and E(SCF) = Σ<sub>occ</sub>(h<sub>ii</sub> + ε<sub>i</sub>) + E<sub>nuc</sub> rebuilt from <code>oneh</code> against xaces2's E(SCF)</td></tr>
 <tr><td><code>two_electron_c2v</code>, <code>two_electron_c1</code>, <code>two_electron_631gs_c2v</code>, <code>two_electron_631gs_c1</code></td><td><code>get_2e_ints</code> (STO-3G, and 6-31G* where every integral file spans several records): permutational symmetry, (pq|pq) ≥ 0, E(SCF) = 2 tr(DH) + tr(D(2J − K)) + E<sub>nuc</sub> against xaces2's E(SCF), C<sup>T</sup>FC diagonal, a wrong name or <code>Ndim</code> leaves the array alone, <code>max_gib</code></td></tr>
+<tr><td><code>ecp_scf</code>, <code>ecp_run</code></td><td>Cl<sub>2</sub> with the SBKJC ECP (D<sub>2h</sub>): in-process SCF and <code>run("cc")</code> against xaces2, <code>ECP1INTS</code> covers both atoms; a missing <code>ecpdata</code> path raises <code>FileNotFoundError</code>; a GENBAS with no ECPDATA beside it links nothing and the run fails</td></tr>
 </table>
 <p>The reference energies come from the classic <code>xaces2</code> on the same inputs, not from pyaces. <code>run_tests.sh pyaces</code> runs them after the suite (log <code>build_logs/unified_test_pyaces_api.log</code>) and adds a <code>py-api</code> row to the roll-up.
 On a build with <code>f97a9759</code> reverted the <code>hbar_after_scf</code> test crashes (SIGSEGV in the <code>/HBAR/</code> common) and every test that uses <code>record_length</code> fails (<code>Getreclenpy</code> returned nothing); the build's own <code>--calls</code> check also stops at the two <code>hbar_</code> calls. The UHF test passes there: the 4-byte <code>Iuhf</code> happened to arrive as 1.</p>
@@ -675,6 +677,7 @@ On a build with <code>f97a9759</code> reverted the <code>hbar_after_scf</code> t
 <tr><td>2026-10-30</td><td>T-17: API tests in <code>pyaces/tests</code> (8 tests, records, Runscf RHF/UHF, two Runhbar branches, MO lists, one-electron integrals), run by <code>run_tests.sh pyaces</code> as the <code>py-api</code> row. They found two character-record defects, both fixed: <code>Cputrecpy</code> stored only 8 characters (<code>Character*8 Source</code>), and without <code>-DF_64BIT</code> <code>Cgetrecpy</code> asked for twice the length of a record written by aces2 and ended the process.</td></tr>
 <tr><td>2026-11-13</td><td>T-18–T-20: <code>Getallpy</code>/<code>Putallpy</code> ran past a short array (the check in <code>getall</code>/<code>putall</code> is <code>_DASSERT</code>-only); they now check against the new <code>Getalldimpy</code>, and <code>get_all_irreps</code> sizes itself. <code>get_string_record</code> raises instead of ending the process for a missing record or a request too long, and character records go up to 8192 bytes (<code>Cgetrecpy</code> was limited to 1024). <code>get1epy.F</code>, <code>getlstpy_dbg.F</code> and <code>returnpy.F</code> removed.</td></tr>
 <tr><td>2026-11-13</td><td>T-21: <code>Get2ehpy</code>/<code>Get2EInts</code> rewritten (unknown names rejected, free unit, zeroed result, index check) and <code>get_2e_ints</code> added; four API tests rebuild E(SCF) from the AO/SO integrals in C<sub>2v</sub> and C<sub>1</sub>.</td></tr>
+<tr><td>2026-11-14</td><td>T-22: <code>run(ecpdata=)</code>, and the suite and API test directories link ECPDATA. ECP did not work in process even then: ecplib got joda's <code>SYMEQV</code>; <code>rename joda symeqv_</code> fixes it. Two API tests on Cl<sub>2</sub>/SBKJC (14 in all).</td></tr>
 </table>
 
 <h3>12.2 Deployment on the ccsd server</h3>

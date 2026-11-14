@@ -22,7 +22,7 @@ import aces2py
 ## A first calculation
 
 As with `xaces2`, the job runs in a directory that holds `ZMAT` and
-`GENBAS`. This script runs RHF-CCSD for water in STO-3G:
+`GENBAS` (and `ECPDATA` for `ECP=ON`). This script runs RHF-CCSD for water in STO-3G:
 
 ```text
 Water
