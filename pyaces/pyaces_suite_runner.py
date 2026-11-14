@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Drive pyaces_run_case.py over every SCF/CC/EOM/PCCD case classified as
 pyaces-compatible by classify_suite.py. Fresh subprocess per case, fresh
-isolated working dir per case (ZMAT copied in, GENBAS symlinked).
+isolated working dir per case (ZMAT copied in, GENBAS and ECPDATA symlinked).
 """
 import csv
 import os
@@ -18,6 +18,7 @@ ACES2_TESTS = os.path.join(os.path.dirname(BASE), "aces2", "tests", "fast")
 CLASSIFICATION = os.path.join(BASE, "suite_classification.tsv")
 SUITE_CASES = os.path.join(ACES2_TESTS, "cases")
 GENBAS = os.path.join(os.path.dirname(BASE), "basis", "GENBAS")
+ECPDATA = os.path.join(os.path.dirname(BASE), "basis", "ECPDATA")
 # Work directories (one per case) and summary.tsv: $PYACES_SUITE_RUN_DIR,
 # default pyaces/suite_run in this checkout (untracked).
 RUN_DIR = os.environ.get("PYACES_SUITE_RUN_DIR", os.path.join(BASE, "suite_run"))
@@ -49,6 +50,7 @@ def main():
         os.makedirs(case_dir)
         shutil.copy(os.path.join(SUITE_CASES, name, "ZMAT"), os.path.join(case_dir, "ZMAT"))
         os.symlink(GENBAS, os.path.join(case_dir, "GENBAS"))
+        os.symlink(ECPDATA, os.path.join(case_dir, "ECPDATA"))
 
         t0 = time.time()
         try:

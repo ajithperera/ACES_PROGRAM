@@ -57,13 +57,16 @@ def iuhf_from_zmat(text):
 
 
 def run(method, zmat, genbas, iuhf=None, record='TOTENERG', workdir=None,
-        timeout=None, keep=False):
+        timeout=None, keep=False, ecpdata=None):
     """Run one calculation and return Result(value, record, workdir, log).
 
     method  'scf', 'cc', 'ee', 'pccd', 'dirmp2', 'ks', 'hbar', 'props', or an
             aces2py entry-point name such as 'Runcc'.
     zmat    ZMAT text, or a path to a ZMAT file.
     genbas  path to the GENBAS basis library (symlinked into the work dir).
+    ecpdata path to the ECPDATA library (symlinked as ECPDATA; vmol and
+            ecplib read it under that name for ECP=ON). None: the ECPDATA
+            next to GENBAS, if there is one.
     iuhf    0 (RHF) or 1 (UHF/ROHF); guessed from ZMAT when None.
     workdir directory to run in (created, must not hold another job); a
             temporary one is used when None and removed afterwards unless
@@ -77,15 +80,23 @@ def run(method, zmat, genbas, iuhf=None, record='TOTENERG', workdir=None,
             zmat = f.read()
     if iuhf is None:
         iuhf = iuhf_from_zmat(zmat)
+    if ecpdata is None:
+        ecpdata = os.path.join(os.path.dirname(os.path.abspath(genbas)), 'ECPDATA')
+        if not os.path.isfile(ecpdata):
+            ecpdata = None
+    elif not os.path.isfile(ecpdata):
+        raise FileNotFoundError(f'ECPDATA file {ecpdata!r} does not exist')
 
     temporary = workdir is None
     workdir = tempfile.mkdtemp(prefix='pyaces-') if temporary else os.path.abspath(workdir)
     os.makedirs(workdir, exist_ok=True)
     with open(os.path.join(workdir, 'ZMAT'), 'w') as f:
         f.write(zmat)
-    link = os.path.join(workdir, 'GENBAS')
-    if not os.path.exists(link):
-        os.symlink(os.path.abspath(genbas), link)
+    libraries = [('GENBAS', genbas)] + ([('ECPDATA', ecpdata)] if ecpdata else [])
+    for name, path in libraries:
+        link = os.path.join(workdir, name)
+        if not os.path.exists(link):
+            os.symlink(os.path.abspath(path), link)
 
     env = dict(os.environ, PYACES_EXT_DIR=ext_dir())
     log_path = os.path.join(workdir, 'run.log')

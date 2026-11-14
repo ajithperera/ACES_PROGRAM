@@ -3,7 +3,7 @@
 
 run_api_tests.py runs each test in its own process (an ACES II error ends the
 process, and one calculation per process is the rule anyway) inside a fresh
-directory holding the test's ZMAT and a GENBAS link:
+directory holding the test's ZMAT and GENBAS and ECPDATA links:
 
     python3 api_cases.py <test name>
 
@@ -48,6 +48,11 @@ ZMATS = {
     'ccsd_c1': 'H2O CCSD, STO-3G, no symmetry\n' + _H2O +
                '*ACES2(BASIS=STO-3G,CALC=CCSD,SYMMETRY=OFF\n'
                'REF=RHF,MEM_SIZE=1gb,cc_conv=10,scf_conv=10)\n\n',
+    # SBKJC ECP (10 core electrons per Cl), D2h: needs ECPDATA in the work dir.
+    'cl2_ecp': 'Cl2 SBKJC ECP CCSD\nCL\nCL 1 R\n\nR=2.0\n\n'
+               '*ACES2\nCALC=CCSD,ECP=ON,SPHERICAL=OFF,BASIS=SPECIAL\n'
+               'SCF_CONV=10,CC_CONV=10\n\n'
+               'CL:SBKJC\nCL:SBKJC\n\nCL:SBKJC\nCL:SBKJC\n\n',
 }
 
 # xaces2 on the ZMATS above.
@@ -55,6 +60,8 @@ E_SCF_RHF = -74.963319004820
 E_SCF_UHF = -74.6567025644
 E_CCSD = -75.013036960911
 E_SCF_631GS = -76.0090093395   # the same with and without symmetry
+E_ECP_SCF = -29.2791196399     # xaces2 2026-11-14
+E_ECP_CCSD = -29.357525419132
 TOL = 1e-8
 
 
@@ -369,6 +376,34 @@ def test_one_electron_c1():
 # --- table -----------------------------------------------------------------
 
 # name -> (ZMAT, function)
+# --- ECP ------------------------------------------------------------------------
+
+def test_ecp_scf():
+    # In process: ecplib's ECP_MAIN used to get joda's SYMEQV in the one .so,
+    # so ECP1INTS covered only one of the two Cl atoms and vscf stopped.
+    pyaces.init()
+    pyaces.run_scf(0)
+    close(scalar('TOTENERG'), E_ECP_SCF, 'ECP SCF energy')
+    check(pyaces.record_length('ECP1INTS') == 136, 'ECP1INTS is not 16*17/2 long')
+
+
+def test_ecp_run():
+    genbas = os.path.realpath('GENBAS')
+    zmat = ZMATS['cl2_ecp']
+    r = pyaces.run('cc', zmat, genbas, workdir=os.path.abspath('run_cc'))
+    close(r.value, E_ECP_CCSD, 'ECP CCSD energy through run()')
+    expect_raise(FileNotFoundError, pyaces.run, 'scf', zmat, genbas,
+                 ecpdata=os.path.abspath('no_such_ECPDATA'))
+    # A GENBAS with no ECPDATA beside it: nothing is linked and vmol stops.
+    os.makedirs('bare')
+    os.symlink(genbas, os.path.join('bare', 'GENBAS'))
+    expect_raise(pyaces.CalculationError, pyaces.run, 'scf', zmat,
+                 os.path.abspath(os.path.join('bare', 'GENBAS')),
+                 workdir=os.path.abspath('run_bare'))
+    # (vmol's open leaves an empty ECPDATA file behind; it must not be a link.)
+    check(not os.path.islink(os.path.join('run_bare', 'ECPDATA')), 'ECPDATA linked without one')
+
+
 TESTS = {
     'records': ('rhf_scf', test_records),
     'scf_rhf': ('rhf_scf', test_scf_rhf),
@@ -382,6 +417,8 @@ TESTS = {
     'two_electron_c1': ('ccsd_c1', test_two_electron_c1),
     'two_electron_631gs_c2v': ('scf_631gs', test_two_electron_631gs_c2v),
     'two_electron_631gs_c1': ('scf_631gs_c1', test_two_electron_631gs_c1),
+    'ecp_scf': ('cl2_ecp', test_ecp_scf),
+    'ecp_run': ('cl2_ecp', test_ecp_run),
 }
 
 

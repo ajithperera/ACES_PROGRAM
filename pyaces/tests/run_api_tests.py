@@ -18,6 +18,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 PYACES = os.path.dirname(HERE)
 GENBAS = os.path.join(os.path.dirname(PYACES), 'basis', 'GENBAS')
+ECPDATA = os.path.join(os.path.dirname(PYACES), 'basis', 'ECPDATA')
 RUN_DIR = os.environ.get('PYACES_API_RUN_DIR', os.path.join(PYACES, 'suite_run', 'api'))
 TIMEOUT = 300
 
@@ -33,6 +34,7 @@ def run_one(name):
     with open(os.path.join(wd, 'ZMAT'), 'w') as f:
         f.write(ZMATS[zmat])
     os.symlink(GENBAS, os.path.join(wd, 'GENBAS'))
+    os.symlink(ECPDATA, os.path.join(wd, 'ECPDATA'))
     try:
         p = subprocess.run(['python3', '-u', os.path.join(HERE, 'api_cases.py'), name],
                            cwd=wd, capture_output=True, text=True, timeout=TIMEOUT)
