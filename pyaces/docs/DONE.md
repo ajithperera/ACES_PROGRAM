@@ -15,6 +15,18 @@ Items that came from [TODO.md](TODO.md) keep their number (`T-<n>`); work that w
 
 ---
 
+### T-21. `Get2ehpy` fixed, `get_2e_ints` (2026-11-13)
+- **Commits:** `3d7783a0` (code), `a67afb49` (manual and user chapter)
+- **What changed:**
+  - `Get2ehpy` used `Label` uninitialised for any name but `"2elints"`; it now rejects an unknown name and a wrong `Ndim` and leaves `Dest` alone.
+  - `Get2EInts(Label,G2,Nao,Ierr)` reads IIII, IJIJ, IIJJ and IJKL (those that exist) on a unit nothing has open (from 91 up) instead of units 1–4, zeroes `G2` first and checks every index against 1..Nao (`Ierr=1`: integrals of another basis, `G2` zero; `Ierr=2`: no IIII, `G2` untouched). The record length 600 is the one vmol and the ERD driver write and vscf reads.
+  - With symmetry the file indices are already SO indices in irrep order, so the result is in the basis of `get_1e_ints` and `SCFEVCA0`.
+  - Python: `get_2e_ints(max_gib=4.0)` returns `(n,n,n,n)` (chemists' notation); `RuntimeError` before `init()`/`run_ints()`, `MemoryError` above the limit.
+  - API tests `two_electron_c2v`/`_c1` (STO-3G) and `two_electron_631gs_c2v`/`_c1` (H2O 6-31G*, where every integral file spans several records): permutational symmetry, E(SCF) from the integrals and the SCF density against xaces2 within 1e-8, C^T F C diagonal, bad name and `Ndim` leave the buffer alone, `MemoryError`. The 6-31G* reference −76.0090093395 is from xaces2 (the same with and without symmetry). 12 API tests.
+- **Verification:**
+  - Local (ifort 2024.0): audit 245, pyaces 60/60 with every `got=` value unchanged, py-api 12/12.
+  - ccsd (ifx 2023.2, PBS 8748, pyaces only): audit 269, pyaces 60/60, py-api 12/12. All 60 `got=` values are the same as the local run.
+
 ### T-18, T-19, T-20. Size checks for whole lists and character records; unused glue removed (2026-11-13)
 - **Commits:** `3c582a62` (code), `8915be45` (TODO and manual)
 - **What changed:**

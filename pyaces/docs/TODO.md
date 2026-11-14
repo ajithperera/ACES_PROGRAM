@@ -25,7 +25,6 @@ For background and rationale, see the [improvement plan](pyaces_improvements_en.
 |---|---|---|---|---|---|
 | T-01 | Per-module partial links that resolve names as the classic build does | correctness | high | large | 4 |
 | T-08 | Incremental build | build | low | large | 4 |
-| T-21 | Fix `Get2ehpy`, add `get_2e_ints` | correctness | medium | medium | 6 |
 | T-22 | ECPDATA in the `run()` and suite work directories | usability | medium | small | 6 |
 | T-23 | Check the order of in-process stage calls | safety | medium | small | 6 |
 | T-24 | Default `iuhf` from IFLAGS | usability | low | small | 6 |
@@ -85,12 +84,7 @@ The stage 5 items (T-18, T-19, T-20) were finished on 2026-11-13. See [DONE.md](
 
 ## Stage 6 — second review: defects and usability
 
-### T-21. Fix `Get2ehpy`, add `get_2e_ints`
-- **Priority / size:** medium / medium
-- **Problem:** for any `Name` other than `"2elints"` `Label` is used uninitialised. There is no Python wrapper and no test, and the result has never been checked with symmetry. It opens and closes Fortran units 1–4 itself and has a fixed buffer length of 600.
-- **To do:** reject unknown names, add `get_2e_ints()`, check the unit numbers and the buffer length.
-- **Done when:** an API test gets E(SCF) from `get_1e_ints` and `get_2e_ints` in C1 and C2v and matches xaces2.
-- **Files:** `pyaces/a2_pyf/get2ehpy.F`, `pyaces/aux_pyaces/get2eints.F`, `pyaces/python/pyaces/integrals.py`
+T-21 was finished on 2026-11-13. See [DONE.md](DONE.md).
 
 ### T-22. ECPDATA in the `run()` and suite work directories
 - **Priority / size:** medium / small
