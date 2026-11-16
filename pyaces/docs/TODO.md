@@ -25,7 +25,6 @@ For background and rationale, see the [improvement plan](pyaces_improvements_en.
 |---|---|---|---|---|---|
 | T-01 | Per-module partial links that resolve names as the classic build does | correctness | high | large | 4 |
 | T-08 | Incremental build | build | low | large | 4 |
-| T-24 | Default `iuhf` from IFLAGS | usability | low | small | 6 |
 | T-25 | `run()` results through a file, array records | usability | low | medium | 7 |
 | T-26 | Python unit tests that need no build | tests | low | small | 7 |
 | T-27 | Clean up the `a2_*.F` copies | cleanup | low | medium | 7 |
@@ -82,14 +81,7 @@ The stage 5 items (T-18, T-19, T-20) were finished on 2026-11-13. See [DONE.md](
 
 ## Stage 6 — second review: defects and usability
 
-T-21 was finished on 2026-11-13, T-22 on 2026-11-14 and T-23 on 2026-11-16. See [DONE.md](DONE.md).
-
-### T-24. Default `iuhf` from IFLAGS
-- **Priority / size:** low / small
-- **Problem:** every driver needs `iuhf` passed in, and `Runee`/`Runpccd` ignore it.
-- **To do:** with `iuhf=None`, take it from the REF value in IFLAGS after `init()`.
-- **Done when:** the RHF and UHF tests pass without `iuhf`.
-- **Files:** `pyaces/python/pyaces/drivers.py`
+The stage 6 items were finished: T-21 on 2026-11-13, T-22 on 2026-11-14, T-23 and T-24 on 2026-11-16. See [DONE.md](DONE.md).
 
 ## Stage 7 — second review: cleanup
 

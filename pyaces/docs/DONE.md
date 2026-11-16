@@ -15,6 +15,21 @@ Items that came from [TODO.md](TODO.md) keep their number (`T-<n>`); work that w
 
 ---
 
+### T-24. Default `iuhf` from IFLAGS (2026-11-16)
+- **Commits:** `92be8249` (code), `2ca7a0f8` (manual and user chapter)
+- **What changed:**
+  - `iuhf` is now optional in every driver (`run_ints` ... `run_intgrt`). Left out, it is 0 if IFLAGS(11) (REFERENCE) is RHF and 1 otherwise, the rule `aces_init` uses (Joda already turns QRHF into UHF). A value other than 0/1, or one that disagrees with IFLAGS, raises `ValueError` before the Fortran is called. New `pyaces.reference_iuhf()` returns that value after `init()`.
+  - `run_ee(iuhf=None)` only checks the value: `Runee` sets iuhf itself in `aces_init`.
+  - `run()` no longer guesses iuhf from the ZMAT text: with `iuhf=None` it passes `auto` to the worker, which reads IFLAGS after `Init()` and logs `iuhf=<n> from IFLAGS(11)=<v>`. `run(..., iuhf=2)` raises `ValueError`.
+  - `iuhf_from_zmat` (kept, no longer used by `run()`) skips `#` comment lines; the old guess got 035.ccsd wrong because of a commented `#REF=UHF`.
+  - The IFLAGS rule agrees with the suite's iuhf for all 60 cases.
+  - API tests `scf_rhf` and `scf_uhf` run without `iuhf`, check `reference_iuhf()`, and that a disagreeing or invalid iuhf raises; `scf_uhf` also checks `run('scf')` with `iuhf` left out (E(UHF) and the log line).
+- **Verification:**
+  - Local (ifort 2024.0; Python only, no rebuild): pyaces 60/60 with every `got=` value unchanged, py-api 15/15.
+  - ccsd (ifx 2023.2, PBS 8787, pyaces only): audit 269, pyaces 60/60, py-api 15/15. All 60 `got=` values are the same as the local run.
+- **Open / notes:**
+  - The suite runner still passes the iuhf from its case classification; with `auto` it would get the same values.
+
 ### T-23. Check the order of in-process stage calls (2026-11-16)
 - **Commits:** `fc506b2b` (code), `ab3e2993` (manual and user chapter)
 - **What changed:**
