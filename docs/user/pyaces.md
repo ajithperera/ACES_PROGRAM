@@ -59,7 +59,9 @@ It prints −75.0130370, the same as `xaces2` on the same input to within
 Run **one calculation per Python process**. The ACES II programs keep their
 state in Fortran common blocks, and running a second job, or the same step
 twice, in one process has been seen to converge to wrong answers. Start a
-new process (for example with `subprocess`) for each job.
+new process (for example with `subprocess`) for each job. The lower-case
+`pyaces.run_*` drivers raise `RuntimeError` instead of repeating a step,
+for example `run_hbar` after `run_cc`.
 ```
 
 ## Functions
