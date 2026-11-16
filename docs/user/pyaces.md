@@ -61,7 +61,8 @@ state in Fortran common blocks, and running a second job, or the same step
 twice, in one process has been seen to converge to wrong answers. Start a
 new process (for example with `subprocess`) for each job. The lower-case
 `pyaces.run_*` drivers raise `RuntimeError` instead of repeating a step,
-for example `run_hbar` after `run_cc`.
+for example `run_hbar` after `run_cc`. They also take `iuhf` from the
+`REFERENCE` keyword when it is left out (`pyaces.run_scf()`).
 ```
 
 ## Functions
