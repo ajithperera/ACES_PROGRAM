@@ -199,6 +199,37 @@ def test_hbar_after_scf():
     _hbar_checks()
 
 
+def test_stage_order():
+    """drivers.py refuses a stage that would rerun part of the chain, before
+    calling anything; the calculation carries on afterwards."""
+    expect_raise(RuntimeError, pyaces.run_scf, 0)          # before init()
+    expect_raise(RuntimeError, pyaces.open_jobarc)
+    pyaces.init()
+    expect_raise(RuntimeError, pyaces.init)
+    expect_raise(RuntimeError, pyaces.run_ee, 0)
+    pyaces.run_ints(0)
+    check(os.path.exists('IIII'), 'no IIII after run_ints()')
+    expect_raise(RuntimeError, pyaces.run_ints, 0)
+    expect_raise(RuntimeError, pyaces.run_cc, 0)           # no SCF yet: Ints_ again
+    expect_raise(RuntimeError, pyaces.run_pccd, 0)
+    expect_raise(RuntimeError, pyaces.run_dirmp2, 0)
+    check(pyaces.record_length('SCFEVCA0') is None, 'a refused stage ran')
+    pyaces.run_scf(0)                                     # IIII exists: Vscf only
+    close(scalar('TOTENERG'), E_SCF_RHF, 'SCF energy after run_ints()')
+    expect_raise(RuntimeError, pyaces.run_scf, 0)
+    pyaces.close_jobarc()
+    expect_raise(RuntimeError, pyaces.close_jobarc)
+    expect_raise(RuntimeError, pyaces.run_cc, 0)           # JOBARC closed
+    pyaces.open_jobarc()
+    expect_raise(RuntimeError, pyaces.open_jobarc)
+    pyaces.run_cc(0)
+    close(scalar('TOTENERG'), E_CCSD, 'CCSD energy after run_scf()')
+    expect_raise(RuntimeError, pyaces.run_cc, 0)
+    expect_raise(RuntimeError, pyaces.run_hbar, 0)         # would redo Vtran/Vcc
+    check(pyaces.record_length('HBAR') is None, 'run_hbar() ran after run_cc()')
+    close(scalar('TOTENERG'), E_CCSD, 'CCSD energy after the refused stages')
+
+
 # --- MO lists --------------------------------------------------------------
 
 def test_lists():
@@ -411,6 +442,7 @@ TESTS = {
     'hbar_from_scratch': ('ccsd', test_hbar_from_scratch),
     'hbar_after_scf': ('ccsd', test_hbar_after_scf),
     'lists': ('ccsd', test_lists),
+    'stage_order': ('ccsd', test_stage_order),
     'one_electron_c2v': ('ccsd', test_one_electron_c2v),
     'one_electron_c1': ('ccsd_c1', test_one_electron_c1),
     'two_electron_c2v': ('ccsd', test_two_electron_c2v),
