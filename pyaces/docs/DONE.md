@@ -15,6 +15,19 @@ Items that came from [TODO.md](TODO.md) keep their number (`T-<n>`); work that w
 
 ---
 
+### T-23. Check the order of in-process stage calls (2026-11-16)
+- **Commits:** `fc506b2b` (code), `ab3e2993` (manual and user chapter)
+- **What changed:**
+  - `drivers.py` keeps per-process state (`init` done, `run_ee`, JOBARC open, the parts that have run). Before calling the Fortran, each stage works out which parts (ints, scf, cc, hbar, dirmp2, intgrt, props) its entry point is about to run, picking the branch as the Fortran does (IIII on disk for `Runscf`; `SCFEVCA0`, then `CC_DONE` for `Runcc`/`Runhbar`/`Rundirmp2`/`Runintgrt`; `Runpccd` always runs the whole chain), and raises `RuntimeError` if one of them already ran in this process.
+  - Also refused: a stage before `init`, `init` twice, `run_ee` with `init` or any other stage (it reads ZMAT itself), a stage or `close_jobarc` while JOBARC is closed, `open_jobarc` while it is open (that was a hard `aces_exit`).
+  - Still allowed: `init/run_ints/run_scf/run_cc`, `init/run_scf/run_hbar`, `init/run_scf/run_dirmp2`, `close_jobarc/open_jobarc`. The raw `aces2py.Run*` functions and the suite worker are not checked and did not change.
+  - API test `stage_order` (H2O CCSD): every refused call raises without running anything (`SCFEVCA0` and `HBAR` stay absent), and `init/run_ints/run_scf/run_cc` still gives xaces2's SCF and CCSD energies. 15 API tests.
+- **Verification:**
+  - Local (ifort 2024.0; Python only, no rebuild): pyaces 60/60 with every `got=` value unchanged, py-api 15/15.
+  - ccsd (ifx 2023.2, PBS 8785, pyaces only): audit 269, pyaces 60/60, py-api 15/15. All 60 `got=` values are the same as the local run.
+- **Open / notes:**
+  - The state is per process. A new process in a directory that already has JOBARC starts afresh, and the Fortran then skips what JOBARC says is done.
+
 ### T-22. ECPDATA in the `run()` and suite work directories; ecplib's SYMEQV (2026-11-14)
 - **Commits:** `cec31444` (code), `64d34b5f` (manual and user chapter)
 - **What changed:**

@@ -25,7 +25,6 @@ For background and rationale, see the [improvement plan](pyaces_improvements_en.
 |---|---|---|---|---|---|
 | T-01 | Per-module partial links that resolve names as the classic build does | correctness | high | large | 4 |
 | T-08 | Incremental build | build | low | large | 4 |
-| T-23 | Check the order of in-process stage calls | safety | medium | small | 6 |
 | T-24 | Default `iuhf` from IFLAGS | usability | low | small | 6 |
 | T-25 | `run()` results through a file, array records | usability | low | medium | 7 |
 | T-26 | Python unit tests that need no build | tests | low | small | 7 |
@@ -83,14 +82,7 @@ The stage 5 items (T-18, T-19, T-20) were finished on 2026-11-13. See [DONE.md](
 
 ## Stage 6 — second review: defects and usability
 
-T-21 was finished on 2026-11-13 and T-22 on 2026-11-14. See [DONE.md](DONE.md).
-
-### T-23. Check the order of in-process stage calls
-- **Priority / size:** medium / small
-- **Problem:** calling a stage twice, or `run_hbar` after `run_cc`, quietly gives wrong values. The rules are only in a docstring.
-- **To do:** record in `drivers.py` whether `init` ran and which stages finished, and raise `RuntimeError` when a rule is broken.
-- **Done when:** an API test sees a wrong order as an exception.
-- **Files:** `pyaces/python/pyaces/drivers.py`
+T-21 was finished on 2026-11-13, T-22 on 2026-11-14 and T-23 on 2026-11-16. See [DONE.md](DONE.md).
 
 ### T-24. Default `iuhf` from IFLAGS
 - **Priority / size:** low / small
