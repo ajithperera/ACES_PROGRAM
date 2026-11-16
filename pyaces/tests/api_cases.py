@@ -186,6 +186,43 @@ def test_scf_uhf():
     check(pyaces.iuhf_from_zmat('x\n*ACES2(REF=UHF)\n') == 1, 'REF=UHF missed')
 
 
+# --- run() results ----------------------------------------------------------
+
+def test_run_records():
+    """run() returns whole records, read from the worker's result file."""
+    pyaces.init()
+    pyaces.run_scf()
+    evl = pyaces.get_record('SCFEVLA0')
+    iflags = pyaces.get_record('IFLAGS', np.int64)
+    genbas = os.path.realpath('GENBAS')
+    r = pyaces.run('scf', ZMATS['rhf_scf'], genbas,
+                   records=['SCFEVLA0', ('IFLAGS', np.int64), ('NBASTOT', np.int64)])
+    check(r.workdir is None, 'the temporary work directory was kept')
+    close(r.value, E_SCF_RHF, 'RHF SCF energy through run()')
+    check(r.value == r.records['TOTENERG'][0], 'value is not TOTENERG[0]')
+    check(r.iuhf == 0, f'iuhf {r.iuhf}')
+    check(sorted(r.records) == ['IFLAGS', 'NBASTOT', 'SCFEVLA0', 'TOTENERG'], f'{sorted(r.records)}')
+    a = r.records['SCFEVLA0']
+    check(a.dtype == np.float64 and a.shape == evl.shape, f'SCFEVLA0 {a.dtype} {a.shape}')
+    check(np.allclose(a, evl, rtol=0, atol=1e-10), 'SCFEVLA0 differs from the in-process one')
+    check(r.records['IFLAGS'].dtype == np.int64 and
+          np.array_equal(r.records['IFLAGS'], iflags), 'IFLAGS differs')
+    check(r.records['NBASTOT'][0] == 7, f'NBASTOT {r.records["NBASTOT"]}')
+    # A record the run does not write: the worker says which, the run fails.
+    try:
+        pyaces.run('scf', ZMATS['rhf_scf'], genbas, records=['NOSUCHRC'],
+                   workdir=os.path.abspath('run_missing'))
+    except pyaces.CalculationError as e:
+        check(e.status == 'RECORD_MISSING', f'status {e.status}')
+        check("'NOSUCHRC'" in e.log_tail, 'the missing record is not named')
+    else:
+        raise AssertionError('a missing record did not raise')
+    # Refused before anything runs.
+    expect_raise(TypeError, pyaces.run, 'scf', 'x', genbas, records=[('IFLAGS', np.int32)])
+    expect_raise(ValueError, pyaces.run, 'scf', 'x', genbas, records=['TOOLONGNAME'])
+    expect_raise(ValueError, pyaces.run, 'scf', 'x', genbas, records=['TOTENERG'])
+
+
 # --- Runhbar ---------------------------------------------------------------
 # Runhbar takes one of three branches. "SCF done" (SCFEVCA0 exists) and "from
 # scratch" are tested below. The "CC done" branch needs a CC_DONE record and
@@ -453,6 +490,7 @@ TESTS = {
     'records': ('rhf_scf', test_records),
     'scf_rhf': ('rhf_scf', test_scf_rhf),
     'scf_uhf': ('uhf_scf', test_scf_uhf),
+    'run_records': ('rhf_scf', test_run_records),
     'hbar_from_scratch': ('ccsd', test_hbar_from_scratch),
     'hbar_after_scf': ('ccsd', test_hbar_after_scf),
     'lists': ('ccsd', test_lists),

@@ -4,9 +4,17 @@ the proven smoke-test recipe -- aces2py's global COMMON-block state has only
 ever been exercised for one job per process; running multiple different
 ZMATs in one long-lived process is untested and not worth risking here).
 
-Usage: python3 -u pyaces_run_case.py <workdir> <entrypoint> <iuhf> <record>
+Usage: python3 -u pyaces_run_case.py <workdir> <entrypoint> <iuhf> <record> [<extra>]
 <iuhf> is 0, 1, or auto: after Init(), 0 if IFLAGS(11) (REFERENCE) is RHF,
 else 1 -- the rule aces_init uses (Runee sets it from IFLAGS itself).
+<extra> is a JSON list of [name, "f" or "i"] pairs: more records to save
+(float64 or int64).
+
+On success the worker writes pyaces_result.npz in <workdir> -- every element
+of <record> (float64) and of each extra record, keyed by the record name,
+plus "_iuhf" -- and prints PYACES_CASE_RESULT: SUCCESS last, so a SUCCESS
+line means the file is complete. The log lines (PYACES_CASE_VALUE, the
+SUCCESS value) are what pyaces_suite_runner.py reads and did not change.
 
 entrypoint is one of Runscf / Runcc / Runpccd / Runee.
 Runee is self-contained (calls Joda_()/aces_init() itself, same as Init()
@@ -26,6 +34,7 @@ job_control.F shells out to these same executables for EVERY case, FNO or
 not). aces2py's own Vtran/Vcc are still only ever invoked ONCE per process,
 via the final Runcc(iuhf) call below, same as every other case.
 """
+import json
 import os
 import re
 import subprocess
@@ -34,6 +43,8 @@ import traceback
 
 WORKDIR, ENTRYPOINT, IUHF, RECORD = sys.argv[1:5]
 IUHF = None if IUHF == "auto" else int(IUHF)
+EXTRA = json.loads(sys.argv[5]) if len(sys.argv) > 5 else []
+RESULT_FILE = "pyaces_result.npz"
 
 REPO_DIR = os.path.dirname(os.path.abspath(__file__))
 STANDALONE_BIN = os.path.join(os.path.dirname(REPO_DIR), "aces2", "bin")
@@ -49,6 +60,8 @@ def standalone(exe):
     return shutil.which(exe) or p
 
 os.chdir(WORKDIR)
+if os.path.exists(RESULT_FILE):          # never hand back an older run's file
+    os.remove(RESULT_FILE)
 sys.path.insert(0, os.environ.get("PYACES_EXT_DIR",
                                 os.path.join(REPO_DIR, "Main", "build")))
 
@@ -181,6 +194,18 @@ except Exception:
     traceback.print_exc()
     sys.exit(1)
 
+
+def read_record(name, kind):
+    """The whole record as float64 ("f") or int64 ("i"), None if missing."""
+    label = name.ljust(8)
+    n = int(aces2py.Getreclenpy(label))
+    if n < 0:
+        return None
+    out = np.zeros(n, dtype=np.float64 if kind == "f" else np.int64)
+    (aces2py.Dgetrecpy if kind == "f" else aces2py.IGetrecpy)(label, out)
+    return out
+
+
 try:
     dest = np.zeros(1, dtype=np.float64)
     aces2py.Dgetrecpy(RECORD, dest)
@@ -188,8 +213,29 @@ try:
     if dest[0] == 0.0:
         print("PYACES_CASE_RESULT: RECORD_ZERO_OR_MISSING")
         sys.exit(1)
-    print(f"PYACES_CASE_RESULT: SUCCESS {dest[0]:.10f}")
 except Exception:
     print("PYACES_CASE_RESULT: DGETRECPY_FAILED")
     traceback.print_exc()
     sys.exit(1)
+
+try:
+    if ENTRYPOINT == "Runee":         # aces_init chose it from IFLAGS(11)
+        IUHF = 0 if read_record("IFLAGS", "i")[10] == 0 else 1
+    arrays = {"_iuhf": np.array([IUHF], dtype=np.int64)}
+    for name, kind in [[RECORD, "f"]] + EXTRA:
+        a = read_record(name, kind)
+        if a is None:
+            print(f"PYACES_CASE_RESULT: RECORD_MISSING {name!r}")
+            sys.exit(1)
+        arrays[name] = a
+    with open(RESULT_FILE + ".tmp", "wb") as f:
+        np.savez(f, **arrays)
+    os.replace(RESULT_FILE + ".tmp", RESULT_FILE)
+except SystemExit:
+    raise
+except Exception:
+    print("PYACES_CASE_RESULT: RESULT_FILE_FAILED")
+    traceback.print_exc()
+    sys.exit(1)
+
+print(f"PYACES_CASE_RESULT: SUCCESS {dest[0]:.10f}")
