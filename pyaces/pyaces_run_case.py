@@ -5,6 +5,8 @@ ever been exercised for one job per process; running multiple different
 ZMATs in one long-lived process is untested and not worth risking here).
 
 Usage: python3 -u pyaces_run_case.py <workdir> <entrypoint> <iuhf> <record>
+<iuhf> is 0, 1, or auto: after Init(), 0 if IFLAGS(11) (REFERENCE) is RHF,
+else 1 -- the rule aces_init uses (Runee sets it from IFLAGS itself).
 
 entrypoint is one of Runscf / Runcc / Runpccd / Runee.
 Runee is self-contained (calls Joda_()/aces_init() itself, same as Init()
@@ -31,7 +33,7 @@ import sys
 import traceback
 
 WORKDIR, ENTRYPOINT, IUHF, RECORD = sys.argv[1:5]
-IUHF = int(IUHF)
+IUHF = None if IUHF == "auto" else int(IUHF)
 
 REPO_DIR = os.path.dirname(os.path.abspath(__file__))
 STANDALONE_BIN = os.path.join(os.path.dirname(REPO_DIR), "aces2", "bin")
@@ -156,6 +158,13 @@ try:
     if ENTRYPOINT != "Runee":
         print("PYACES_CASE: calling Init()")
         aces2py.Init()
+        if IUHF is None:
+            iflags = np.zeros(100, dtype=np.int64)
+            aces2py.IGetrecpy("IFLAGS  ", iflags)
+            IUHF = 0 if iflags[10] == 0 else 1
+            print(f"PYACES_CASE: iuhf={IUHF} from IFLAGS(11)={iflags[10]}")
+    elif IUHF is None:
+        IUHF = 0                      # Runee's aces_init sets it from IFLAGS
 
     if ENTRYPOINT == "Runcc" and _zmat_has_fno():
         print(f"PYACES_CASE: calling Runscf({IUHF}) [FNO pre-stage]")

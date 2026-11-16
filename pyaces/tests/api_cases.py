@@ -153,7 +153,9 @@ def test_records():
 
 def test_scf_rhf():
     pyaces.init()
-    pyaces.run_scf(0)
+    check(pyaces.reference_iuhf() == 0, 'RHF ZMAT: reference_iuhf() is not 0')
+    expect_raise(ValueError, pyaces.run_scf, 1)            # disagrees with IFLAGS
+    pyaces.run_scf()                                      # iuhf from IFLAGS
     close(scalar('TOTENERG'), E_SCF_RHF, 'RHF SCF energy')
     check(pyaces.record_length('HBAR') is None, 'HBAR record before Runhbar')
     # A character record written by aces2 (vscf's orbital irreps, 8 characters
@@ -165,11 +167,23 @@ def test_scf_rhf():
 
 
 def test_scf_uhf():
-    """iuhf=1 must reach the Fortran side as 1 (it was a 4-byte int before f97a9759)."""
+    """iuhf=1 must reach the Fortran side as 1 (it was a 4-byte int before f97a9759);
+    run() without iuhf takes it from IFLAGS in the worker."""
     pyaces.init()
+    check(pyaces.reference_iuhf() == 1, 'UHF ZMAT: reference_iuhf() is not 1')
+    expect_raise(ValueError, pyaces.run_scf, 0)            # disagrees with IFLAGS
+    expect_raise(ValueError, pyaces.run_scf, 2)
     pyaces.run_scf(1)
     close(scalar('TOTENERG'), E_SCF_UHF, 'UHF SCF energy')
     check(pyaces.record_length('SCFEVCB0') is not None, 'no beta orbitals: UHF was not run')
+    r = pyaces.run('scf', ZMATS['uhf_scf'], os.path.realpath('GENBAS'),
+                   workdir=os.path.abspath('run_auto'))
+    close(r.value, E_SCF_UHF, 'UHF SCF energy through run() without iuhf')
+    check('iuhf=1 from IFLAGS' in r.log, 'the worker did not take iuhf from IFLAGS')
+    expect_raise(ValueError, pyaces.run, 'scf', ZMATS['uhf_scf'], 'GENBAS', iuhf=2)
+    # The ZMAT-text guess skips comment lines (035.ccsd has "#REF=UHF").
+    check(pyaces.iuhf_from_zmat('x\n#REF=UHF\n*ACES2(CALC=SCF)\n') == 0, 'comment read as REF')
+    check(pyaces.iuhf_from_zmat('x\n*ACES2(REF=UHF)\n') == 1, 'REF=UHF missed')
 
 
 # --- Runhbar ---------------------------------------------------------------

@@ -1,7 +1,10 @@
 """In-process calculation drivers: lower-case names for aces2py's Run* entry points.
 
-iuhf is 0 for RHF and 1 for UHF/ROHF. Call init() first, except before
-run_ee(), which reads ZMAT itself and must be the only stage of its process.
+iuhf is 0 for RHF and 1 for UHF/ROHF. It defaults to what Joda wrote: 0 if
+the REFERENCE flag (IFLAGS(11)) is RHF, 1 otherwise -- the rule aces_init
+uses, and Joda already turns QRHF into UHF. A value that disagrees with
+IFLAGS raises ValueError. Call init() first, except before run_ee(), which
+reads ZMAT itself and must be the only stage of its process.
 
 ACES II modules assume they run once per process: Vtran or Vcc twice has
 converged to wrong answers, and run_hbar() after run_cc() redoes Vtran. So
@@ -68,8 +71,29 @@ def _check(stage):
     return parts
 
 
+def reference_iuhf():
+    """0 if IFLAGS(11) (REFERENCE) is RHF, else 1, as aces_init sets iUHF.
+    Needs init() (or run_ee()) first."""
+    from .records import get_record
+    import numpy as np
+    return 0 if get_record('IFLAGS', np.int64, 100)[10] == 0 else 1
+
+
+def _iuhf(iuhf):
+    ref = reference_iuhf()
+    if iuhf is None:
+        return ref
+    if iuhf not in (0, 1):
+        raise ValueError(f'iuhf must be 0 or 1, not {iuhf!r}')
+    if iuhf != ref:
+        raise ValueError(f'iuhf={iuhf} but IFLAGS says {ref} '
+                         f'({"RHF" if ref == 0 else "UHF/ROHF/QRHF"}); leave iuhf out')
+    return iuhf
+
+
 def _stage(stage, entry, iuhf):
     parts = _check(stage)
+    iuhf = _iuhf(iuhf)
     getattr(ext(), entry)(iuhf)
     _state['done'] |= parts
 
@@ -83,45 +107,48 @@ def init():
     _state['jobarc_open'] = True
 
 
-def run_ints(iuhf):
+def run_ints(iuhf=None):
     _stage('ints', 'Runints', iuhf)
 
 
-def run_scf(iuhf):
+def run_scf(iuhf=None):
     _stage('scf', 'Runscf', iuhf)
 
 
-def run_cc(iuhf):
+def run_cc(iuhf=None):
     _stage('cc', 'Runcc', iuhf)
 
 
-def run_hbar(iuhf):
+def run_hbar(iuhf=None):
     _stage('hbar', 'Runhbar', iuhf)
 
 
-def run_props(iuhf):
+def run_props(iuhf=None):
     _stage('props', 'Runprops', iuhf)
 
 
-def run_pccd(iuhf):
+def run_pccd(iuhf=None):
     _stage('pccd', 'Runpccd', iuhf)
 
 
-def run_dirmp2(iuhf):
+def run_dirmp2(iuhf=None):
     _stage('dirmp2', 'Rundirmp2', iuhf)
 
 
-def run_intgrt(iuhf):
+def run_intgrt(iuhf=None):
     _stage('intgrt', 'Runintgrt', iuhf)
 
 
-def run_ee(iuhf):
+def run_ee(iuhf=None):
     """The whole EOM-CC chain from ZMAT (it runs Joda itself): no init() before it,
-    and nothing in the same process before or after it."""
+    and nothing in the same process before or after it. Runee sets iuhf from
+    IFLAGS itself (aces_init), so the argument is not used."""
     if _state['init'] or _state['ee']:
         raise RuntimeError('run_ee() must be the only stage of its process (no init() before it)')
+    if iuhf not in (None, 0, 1):
+        raise ValueError(f'iuhf must be 0 or 1, not {iuhf!r}')
     _state['ee'] = True
-    ext().Runee(iuhf)
+    ext().Runee(0 if iuhf is None else iuhf)
     _state['jobarc_open'] = True
 
 

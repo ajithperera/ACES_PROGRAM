@@ -48,7 +48,10 @@ class Result:
 
 
 def iuhf_from_zmat(text):
-    """0 for an RHF reference, 1 otherwise (REF/REFERENCE=UHF or ROHF, or QRHF)."""
+    """0 for an RHF reference, 1 otherwise (REF/REFERENCE=UHF or ROHF, or QRHF),
+    guessed from the ZMAT text; lines starting with '#' are comments. run() no
+    longer uses it: the worker reads IFLAGS after Init()."""
+    text = '\n'.join(l for l in text.splitlines() if not l.lstrip().startswith('#'))
     kw = text.upper().replace(' ', '')
     m = re.search(r'\bREF(?:ERENCE)?=(\w+)', kw)
     ref = m.group(1) if m else 'RHF'
@@ -67,7 +70,8 @@ def run(method, zmat, genbas, iuhf=None, record='TOTENERG', workdir=None,
     ecpdata path to the ECPDATA library (symlinked as ECPDATA; vmol and
             ecplib read it under that name for ECP=ON). None: the ECPDATA
             next to GENBAS, if there is one.
-    iuhf    0 (RHF) or 1 (UHF/ROHF); guessed from ZMAT when None.
+    iuhf    0 (RHF) or 1 (UHF/ROHF/QRHF); when None the worker takes it from
+            IFLAGS(11) after Init(), as aces_init does.
     workdir directory to run in (created, must not hold another job); a
             temporary one is used when None and removed afterwards unless
             keep=True or the run fails.
@@ -78,8 +82,8 @@ def run(method, zmat, genbas, iuhf=None, record='TOTENERG', workdir=None,
     if os.path.isfile(zmat):
         with open(zmat) as f:
             zmat = f.read()
-    if iuhf is None:
-        iuhf = iuhf_from_zmat(zmat)
+    if iuhf not in (None, 0, 1):
+        raise ValueError(f'iuhf must be 0, 1 or None, not {iuhf!r}')
     if ecpdata is None:
         ecpdata = os.path.join(os.path.dirname(os.path.abspath(genbas)), 'ECPDATA')
         if not os.path.isfile(ecpdata):
@@ -103,7 +107,8 @@ def run(method, zmat, genbas, iuhf=None, record='TOTENERG', workdir=None,
     try:
         with open(log_path, 'w') as log:
             proc = subprocess.run(
-                [sys.executable, '-u', _WORKER, workdir, entry, str(iuhf), record],
+                [sys.executable, '-u', _WORKER, workdir, entry,
+                 'auto' if iuhf is None else str(iuhf), record],
                 stdout=log, stderr=subprocess.STDOUT, env=env, timeout=timeout)
         rc = proc.returncode
     except subprocess.TimeoutExpired:
@@ -124,5 +129,5 @@ def run(method, zmat, genbas, iuhf=None, record='TOTENERG', workdir=None,
     status = 'TIMEOUT' if rc is None else (tag.group(1) if tag else 'CRASH')
     tail = '\n'.join(text.splitlines()[-25:])
     raise CalculationError(
-        f'{entry}(iuhf={iuhf}) failed: {status} (exit {rc}); log in {log_path}',
+        f'{entry}(iuhf={"auto" if iuhf is None else iuhf}) failed: {status} (exit {rc}); log in {log_path}',
         status, rc, workdir, tail)
