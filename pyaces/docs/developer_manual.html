@@ -139,7 +139,7 @@ Before exposing a new Fortran routine or linking another aces2 module, read chap
 <tr><td><code>Main/build/</code></td><td><span class="pill gen">generated</span></td><td>All <code>.o</code> files and the final <code>aces2py.cpython-312-x86_64-linux-gnu.so</code>.</td></tr>
 <tr><td><code>build/patched_libs/</code></td><td><span class="pill gen">generated</span></td><td>Copies of aces2 archives with renamed symbols (about 37). Wiped and rebuilt on every build.</td></tr>
 <tr><td><code>f2py_gen.log</code></td><td><span class="pill gen">generated</span></td><td>The f2py wrapper-generation log. Read it to see how the wrappers were built.</td></tr>
-<tr><td><code>tests/</code></td><td><span class="pill">live</span></td><td>API tests: <code>api_cases.py</code> (the tests and their ZMATs) and <code>run_api_tests.py</code> (section 9.5).</td></tr>
+<tr><td><code>tests/</code></td><td><span class="pill">live</span></td><td>API tests: <code>api_cases.py</code> (the tests and their ZMATs) and <code>run_api_tests.py</code> (section 9.5); <code>unit_tests.py</code>, which needs no build (9.6).</td></tr>
 <tr><td><code>python/</code></td><td><span class="pill">live</span></td><td>The <code>pyaces</code> Python package (<code>pyproject.toml</code>, <code>python/pyaces/</code>): lower-case in-process wrappers, a subprocess <code>run()</code>, and the MO-list tables in <code>pyaces.moio</code> (section 7.7).</td></tr>
 <tr><td><code>tools/localize.txt</code></td><td><span class="pill">live</span></td><td>Every symbol rename and extracted module, one per line with its reason, plus the history of how each was found (section 5.2).</td></tr>
 <tr><td><code>README</code>, <code>frequently_asked_questions</code>, <code>LICENSE</code></td><td><span class="pill legacy">legacy</span></td><td>Old acespy build notes and the generic f2py FAQ; LICENSE (GPL v3) is still in force (Appendix A).</td></tr>
@@ -590,6 +590,19 @@ cd pyaces && python3 tests/run_api_tests.py lists     # one test
 </table>
 <p>The reference energies come from the classic <code>xaces2</code> on the same inputs, not from pyaces. <code>run_tests.sh pyaces</code> runs them after the suite (log <code>build_logs/unified_test_pyaces_api.log</code>) and adds a <code>py-api</code> row to the roll-up.
 On a build with <code>f97a9759</code> reverted the <code>hbar_after_scf</code> test crashes (SIGSEGV in the <code>/HBAR/</code> common) and every test that uses <code>record_length</code> fails (<code>Getreclenpy</code> returned nothing); the build's own <code>--calls</code> check also stops at the two <code>hbar_</code> calls. The UHF test passes there: the 4-byte <code>Iuhf</code> happened to arrive as 1.</p>
+
+<h3>9.6 Unit tests without the build</h3>
+<p><code>pyaces/tests/unit_tests.py</code> checks the Python code that does not need <code>aces2py</code>, with the standard <code>unittest</code> (ccsd has no pytest) and numpy; every test fails if <code>aces2py</code> gets imported. It runs in a few seconds, also before or without <code>./build.sh pyaces</code>:</p>
+<pre><code>cd pyaces && python3 tests/unit_tests.py              # all (a Summary block at the end)
+cd pyaces && python3 tests/unit_tests.py -v Run       # one class, verbose</code></pre>
+<table>
+<tr><th style="width:20%">Class</th><th>Checks</th></tr>
+<tr><td><code>IuhfFromZmat</code></td><td>RHF by default, <code>REF</code>/<code>REFERENCE</code> values, QRHF with and without <code>MAKERHF</code>, comment lines skipped</td></tr>
+<tr><td><code>Moio</code></td><td>the lookups, the documented repeats (<code>ia</code> as 14 and 16, <code>HB(MI):MI</code> as 911 and 912, list 7 with two labels), the table entries' types</td></tr>
+<tr><td><code>RecordNames</code>, <code>DriverChecks</code></td><td>record names padded to 8 characters, longer ones refused; the driver checks that come before any Fortran call (a stage before <code>init</code>, after <code>run_ee</code>, with JOBARC closed, <code>open_jobarc</code> twice, <code>run_ee(2)</code>, the branches of <code>_parts</code> that read no record)</td></tr>
+<tr><td><code>Run</code></td><td><code>run()</code> against a stand-in worker: refused arguments (nothing is created), the arguments passed to the worker, the work directory (ZMAT, GENBAS link, ECPDATA next to GENBAS or none), temporary directories removed or kept, <code>Result</code> from <code>pyaces_result.npz</code>, and the status for a tagged failure, SUCCESS without the file (<code>NO_RESULT_FILE</code>), a crash and a timeout</td></tr>
+</table>
+<p><code>run_tests.sh pyaces</code> runs them before the API tests (log <code>build_logs/unified_test_pyaces_unit.log</code>) and adds a <code>py-unit</code> row to the roll-up.</p>
 </section>
 
 <!-- ============================ 10 ============================ -->
@@ -691,6 +704,7 @@ On a build with <code>f97a9759</code> reverted the <code>hbar_after_scf</code> t
 <tr><td>2026-11-14</td><td>T-23: the in-process drivers check the order of stage calls and raise <code>RuntimeError</code> for a stage that would rerun part of the chain, a stage before <code>init</code>, <code>run_ee</code> with anything else, and JOBARC closed or opened twice; API test <code>stage_order</code> (15 in all).</td></tr>
 <tr><td>2026-11-16</td><td>T-24: <code>iuhf</code> is optional in the drivers and <code>run()</code>, taken from IFLAGS(11) as <code>aces_init</code> does (it agrees with the suite's classification in all 60 cases; the ZMAT-text guess got 035.ccsd wrong); a wrong value raises <code>ValueError</code>; <code>reference_iuhf()</code>; the worker accepts <code>auto</code>.</td></tr>
 <tr><td>2026-11-17</td><td>T-25: the worker writes the records to <code>pyaces_result.npz</code>; <code>run(records=...)</code> returns whole float64/int64 records in <code>Result.records</code>, and the value is no longer parsed from the log. The suite output is unchanged. API test <code>run_records</code> (16 in all).</td></tr>
+<tr><td>2026-11-18</td><td>T-26: <code>tests/unit_tests.py</code>, 24 <code>unittest</code> tests that do not load <code>aces2py</code> (<code>iuhf_from_zmat</code>, <code>moio</code>, record names, the driver checks, <code>run()</code> against a stand-in worker); <code>run_tests.sh pyaces</code> runs them before the API tests as the <code>py-unit</code> row (9.6).</td></tr>
 </table>
 
 <h3>12.2 Deployment on the ccsd server</h3>

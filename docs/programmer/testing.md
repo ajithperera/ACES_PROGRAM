@@ -92,6 +92,9 @@ records (numeric and character), the RHF and UHF SCF drivers, two branches of
 `Runhbar`, MO-list access and the one-electron integrals, each test in its
 own process against energies from the classic `xaces2`. `./run_tests.sh
 pyaces` runs them after the suite and reports them as the `py-api` row.
+Before them it runs `pyaces/tests/unit_tests.py`, `unittest` tests of the
+Python code that needs no `aces2py` build (`iuhf_from_zmat`, `moio`, the
+driver checks, `run()` against a stand-in worker), as the `py-unit` row.
 
 ## Rollup
 
