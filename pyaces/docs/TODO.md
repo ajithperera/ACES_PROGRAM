@@ -25,7 +25,6 @@ For background and rationale, see the [improvement plan](pyaces_improvements_en.
 |---|---|---|---|---|---|
 | T-01 | Per-module partial links that resolve names as the classic build does | correctness | high | large | 4 |
 | T-08 | Incremental build | build | low | large | 4 |
-| T-25 | `run()` results through a file, array records | usability | low | medium | 7 |
 | T-26 | Python unit tests that need no build | tests | low | small | 7 |
 | T-27 | Clean up the `a2_*.F` copies | cleanup | low | medium | 7 |
 | T-28 | Gradient path (`rungrads`) | feature | medium | large | 4 |
@@ -85,12 +84,7 @@ The stage 6 items were finished: T-21 on 2026-11-13, T-22 on 2026-11-14, T-23 an
 
 ## Stage 7 — second review: cleanup
 
-### T-25. `run()` results through a file, array records
-- **Priority / size:** low / medium
-- **Problem:** `Result` holds only the first element of the record, and the value is read from the log with a regular expression (with a special case for `np.float64(`).
-- **To do:** have the worker write a result file (JSON/`.npy`) and let `run()` return several records and arrays. Keep the suite output format.
-- **Done when:** the common criteria, plus an API test that gets an array record.
-- **Files:** `pyaces/pyaces_run_case.py`, `pyaces/python/pyaces/runner.py`
+T-25 was finished on 2026-11-17. See [DONE.md](DONE.md).
 
 ### T-26. Python unit tests that need no build
 - **Priority / size:** low / small

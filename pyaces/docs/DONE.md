@@ -15,6 +15,18 @@ Items that came from [TODO.md](TODO.md) keep their number (`T-<n>`); work that w
 
 ---
 
+### T-25. `run()` results through a file, array records (2026-11-17)
+- **Commits:** `533b4300` (code), `d3a2f0b9` (manual)
+- **What changed:**
+  - `pyaces_run_case.py` takes an optional fifth argument, a JSON list of `[name, "f" | "i"]`, and on success writes `pyaces_result.npz` in the work directory: the main record and each extra record whole (float64 or int64), plus `_iuhf` (for `Runee`, read from IFLAGS(11) after the run). It prints `PYACES_CASE_RESULT: SUCCESS` only after the file is written. A missing extra record is `RECORD_MISSING '<name>'`, a write error `RESULT_FILE_FAILED`. An older result file is removed at the start. The log lines the suite runner reads did not change.
+  - `run(..., records=())`: each item is a name (float64) or `(name, np.float64 | np.int64)`. `Result` gained `records` (a dict of 1-D arrays, the main record included) and `iuhf` (the value the worker used); `value` is `records[record][0]`. The value is no longer parsed from the log (the `np.float64(` special case is gone). A bad dtype, a name over 8 characters or a duplicate raises before anything runs; SUCCESS without the file is status `NO_RESULT_FILE`.
+  - API test `run_records` (H2O RHF SCF): `SCFEVLA0`, `IFLAGS` (int64) and `NBASTOT` from `run()` equal the in-process ones, `value == records["TOTENERG"][0]`, `iuhf == 0`, the temporary directory is removed, `RECORD_MISSING` for a record the run does not write, and the refused arguments. 16 API tests.
+- **Verification:**
+  - Local (ifort 2024.0; Python only, no rebuild): pyaces 60/60 with every `got=` value unchanged, py-api 16/16.
+  - ccsd (ifx 2023.2, PBS 8798, pyaces only): audit 269, pyaces 60/60, py-api 16/16. All 60 `got=` values are the same as the local run.
+- **Open / notes:**
+  - The suite case directories now also get a `pyaces_result.npz` (untracked, under `suite_run/`).
+
 ### T-24. Default `iuhf` from IFLAGS (2026-11-16)
 - **Commits:** `92be8249` (code), `2ca7a0f8` (manual and user chapter)
 - **What changed:**
