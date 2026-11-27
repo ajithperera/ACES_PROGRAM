@@ -7,7 +7,7 @@ For background and rationale, see the [improvement plan](pyaces_improvements_en.
 
 - **Number:** `T-<n>`. A number is never reused (a finished item keeps its number in DONE.md).
 - **Priority:** high / medium / low. **Size:** small (a few hours) / medium (about a day) / large (several days, needs a trial implementation).
-- **Done when:** a change counts as finished only after both the local workstation and ccsd show aces2 158/158, pyaces 60/60 and a matching link audit. Add any item-specific criteria to the item.
+- **Done when:** a change counts as finished only after both the local workstation and ccsd show aces2 185/185, pyaces 118/118 and a matching link audit. Add any item-specific criteria to the item.
 - To add an item, copy the template below into the right stage.
 
 ```markdown
@@ -24,7 +24,6 @@ For background and rationale, see the [improvement plan](pyaces_improvements_en.
 | No. | Item | Area | Priority | Size | Stage |
 |---|---|---|---|---|---|
 | T-08 | Incremental build | build | low | large | 4 |
-| T-28 | Gradient path (`rungrads`) | feature | medium | large | 4 |
 | T-29 | Chained multi-job SCRIPT cases | feature | low | large | 4 |
 
 ## Stage 1 — low risk, immediate payoff
@@ -41,7 +40,7 @@ The stage 3 items (T-06, T-13, T-14) were finished on 2026-10-23. The existing `
 
 ## Stage 4 — large structural changes (decide after a trial implementation)
 
-T-02 was finished together with T-14's `pyaces.run()`, and T-01 on 2026-11-27. See [DONE.md](DONE.md).
+T-02 was finished together with T-14's `pyaces.run()`, T-01 on 2026-11-27 and T-28 on 2026-11-28. See [DONE.md](DONE.md).
 
 ### T-08. Incremental build
 - **Priority / size:** low / large
@@ -49,13 +48,6 @@ T-02 was finished together with T-14's `pyaces.run()`, and T-01 on 2026-11-27. S
 - **To do:** split the steps and their dependencies with make or meson.
 - **Done when:** rebuilding after a change to one glue file is much faster, and a clean build gives the same result.
 - **Files:** `pyaces/build.sh`
-
-### T-28. Gradient path (`rungrads`)
-- **Priority / size:** medium / large
-- **Problem:** 59 of the suite's 67 EXCLUDED cases need gradients (starred variables 44, `GEOM=RIC` 7, `VIB=FINDIF` 6, `VIB=EXACT` 2). `rungrads.F` and `run1props.F` are left out of the build.
-- **To do:** bring `Rungrads` back for single-point analytic gradients (SCF, CCSD) first, then try geometry optimisation as a Python loop (one step per fresh process).
-- **Done when:** the gradient record (`GRADIENT`) agrees with xaces2 within 10⁻⁸; the classifier has a new category and the suite grows.
-- **Files:** `pyaces/a2_pyf/rungrads.F`, `pyaces/build.sh`, `pyaces/classify_suite.py`
 
 ### T-29. Chained multi-job SCRIPT cases
 - **Priority / size:** low / large

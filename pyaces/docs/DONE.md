@@ -15,6 +15,25 @@ Items that came from [TODO.md](TODO.md) keep their number (`T-<n>`); work that w
 
 ---
 
+### T-28. Gradient path: Rungrads and geometry optimization (2026-11-28)
+- **Commits:** `56c3834b` (aces2), `c7dc16f7` (pyaces), `9fe50fcf` (manual)
+- **What changed:**
+  - aces2: `dens` (VDENS), `anti`, `bcktrn` and `vdint` are SUBROUTINEs with thin PROGRAM wrappers (`XDENS`, `XANTI`, `XBCKTRN`, `XVDINT`), the pattern vcc and vtran already use. The bodies are unchanged: each still starts with `CRAPSI` and ends with `aces_fin`, and `aces_init` is reentrant, so in pyaces each one starts from disk as a new process would. vdint reuses the process's heap when `aces_init`'s `xFlag` says there is one. anti's `SETMET` no longer ends the process for MBPT(2) (`aces_fin`, `STOP`); it sets `MBPT2` and ANTI returns. The classic gradients of the 10 single-point references are unchanged to every printed digit.
+  - `a2_pyf/rungrads.F` rewritten and built (it was left out): the programs of `job_control.F`'s single-point gradient. That is the classic `rmfiles`, Ints, V2ja and Vscf; for a correlated CALC, vprops' Props (single point only), Vtran, Intproc, Vcc, Vlambda (unless IFLAGS(87)), Vdens, Anti and Bcktrn; then Vdint. It stops with `@RUNGRADS` (`rungrads_stop.F`) on the routes it does not run: `NDROPGEO`, ACCSD(T), DFT, EOM, ERD, `DIRECT`, numerical gradients, and `EVAL_HESS` in an optimization. It closes unit 99 (FOCKCD), which intprc leaves open and dens writes to. The four modules are in `tools/partial.txt`.
+  - `Acesjainit` calls `aces_init_rte` first, so it works in a process without `Init()`.
+  - Optimization: `pyaces_run_case.py` entry `Optimize` loops child processes (`Optcycle`: `Init()`, `Rungrads`, `DIRTYFLG`=0, `Acesjafin`) as `opt_anyltcl.F` loops xjoda. A child that exits 0 without its STEP line is Joda's `STOP` at convergence, and the parent then checks `JODADONE`.
+  - `classify_suite.py`: category OPT (`Optimize`), `opt_unsupported()` for the routes Rungrads does not run, and an OEP exclusion (xintpack). The suite runner runs OPT. `pyaces.run_grads()`, `run("grad")`, `run("opt")`.
+  - The TSV had not been regenerated since the 2026-11-06 upstream merge, which added 27 cases. Regenerated: 185 rows, CC 39, EXCLUDED 36, OPT 34, SCRIPT 31, KS 26, SCF 9, EOM 9, PCCD 1. Of the new cases 24 run and pass; the three OEP cases are excluded.
+  - API tests `grads_scf`, `grads_ccsd`, `run_opt` (19 in all). Manual: 5.1 table, 7.3 Rungrads, 8.4, new 8.7, 9.2–9.5, 10.3, history. `docs/programmer/testing.md`.
+- **Verification:**
+  - Local (ifort 2024.0): aces2 185/185, pyaces 118/118 (60 earlier cases with every `got=` unchanged, 34 OPT, 24 from the upstream merge), py-unit 24/24, py-api 19/19, col-72 check 0. Audit: 0 calls into data, 0 shadows, 1 dup (in the baseline). Suite time 188 s, mostly the KS cases added by the merge.
+  - Single-point gradients against xaces2 (SCF RHF/UHF, CCSD RHF/UHF/ROHF, CCSD(T), MP2 RHF/UHF, MP3): `GRADIENT` and `TOTENERG` agree to every printed digit (max |dG| = 0). The frozen-core CCSD reference takes the runchg path, and Rungrads stops on it.
+  - Optimizations: 33 of the 34 take as many gradients as xaces2, and their final energies agree to the aces2 log's printed digits (22 to 10 decimals, the rest within 5×10⁻¹⁰).
+  - ccsd: pending (batched after T-29 and T-08).
+- **Open / notes:**
+  - `cart_constrained_131` takes 19 gradients against xaces2's 22, and the final energies differ by 3×10⁻⁹. Cycles 1 and 2 agree, and the third geometry differs in the last bits (`@ALIGN_FRAME` residual 2.2×10⁻¹⁵ against 3.1×10⁻¹⁵, Hessian rows at 10⁻¹¹). The constrained optimizer amplifies this, and both runs reach the same minimum.
+  - Still excluded: VIB (frequencies), numerical gradients, Hessians, ACCSD(T), EOM, ERD, direct integrals, frozen core, DFT gradients and OEP.
+
 ### T-01. Per-module partial links that resolve names as the classic build does (2026-11-27)
 - **Commits:** `e17298c0` (code), `95ac2c82` (manual)
 - **What changed:**
