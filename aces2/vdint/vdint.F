@@ -12,7 +12,7 @@ C UNIVERSITY OF KARLSRUHE.
 C
 C  UNIVERSITY OF KARLSRUHE,  AUGUST 91    J. GAUSS, J.F. STANTON
 
-      PROGRAM VDINT
+      SUBROUTINE VDINT
       IMPLICIT DOUBLE PRECISION (A-H,O-Z)
 #include "mxcent.par"
 #include "lwork.par"
@@ -46,11 +46,24 @@ C
       COMMON/JNMR/JSO,JFC,JSD
       COMMON/EH/CCSDEH
       COMMON /ECP/ IECP
+      INTEGER XFLAG
+      COMMON /ACES_REFLAG/ XFLAG
 C
       iPRINT=0
 C  
 C   INITIALIZE PROGRAM IN THE CRAPS ENVIRONMENT
 C
+C   o In a process that already holds the ACES heap (pyaces, where this
+C     runs after the SCF or CC stages in the same process: aces_init's
+C     xFlag is set), use that heap instead of allocating a second one.
+C     The size is cut the same way as below.
+      IF (XFLAG.NE.0) THEN
+         CALL CRAPSI(ICORE,IUHF,0)
+         MAXCOR = IFLAGS(36)
+         iTmp   = min(3500000,MAXCOR)
+         MAXCOR = min(ICRSIZ,max(iTmp,MAXCOR-3000000))
+         GOTO 10
+      END IF
       CALL CRAPSI(ICORE,IUHF,-1)
 
 c   o ABACUS causes some memory problems when requiring the full core;
@@ -67,6 +80,7 @@ c     (This is set to run efficiently in the 8MW queue of a YMP.)
          call aces_exit(1)
       end if
       call aces_io_init(ICORE,I0,MAXCOR,.TRUE.)
+ 10   CONTINUE
 C
 C  SET MAXCOR IN FLOATING POINT WORDS
 C
@@ -359,5 +373,19 @@ C
 C END OF THE CALCULATION
 C
       call aces_fin
-      STOP 
+      RETURN
+      END
+
+
+C ----------------------------------------------------------------------
+C Thin PROGRAM wrapper for the standalone XVDINT (MAIN__). VDINT was a
+C PROGRAM until pyaces needed to call it in process (T-28, 2026-11):
+C its body still calls CRAPSI and aces_fin itself. aces_init is
+C reentrant (it re-opens JOBARC and the list I/O and resets /ISTART/ to
+C the whole heap), so in pyaces each call starts from what is on disk,
+C as a separate process would.
+C ----------------------------------------------------------------------
+      PROGRAM XVDINT
+      CALL VDINT
+      STOP
       END

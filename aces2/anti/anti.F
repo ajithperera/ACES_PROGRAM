@@ -9,7 +9,7 @@ C  IN A HIGHLY EFFICIENT AND VECTORIZED FASHION
 C
 C CODED BY J.F. STANTON AND J. GAUSS, GAINESVILLE, NOVEMBER 1990.
 
-      PROGRAM ANTI
+      SUBROUTINE ANTI
       IMPLICIT INTEGER (A-Z)
       DOUBLE PRECISION FABIJ,FABCD,FIJKL,FAIBJ,FABCI,FIJKA
       LOGICAL MBPT2,MBPT3,M4DQ,M4SDQ,M4SDTQ,CCD,QCISD,CCSD
@@ -34,6 +34,10 @@ C
       CALL CRAPSI(ICORE,IUHF,0)
       MAXCOR=ICRSIZ
       CALL SETMET
+      IF (MBPT2) THEN
+         CALL aces_fin
+         RETURN
+      END IF
       CALL FMOPOP(POP,VRT,MOPOP,NIRREP)
 C
 C CALL ROUTINE TO COPY ANY USEFUL INFORMATION OFF EXISTING MOINTS
@@ -79,5 +83,19 @@ C SG 3/96
       IF (EOM) CALL ACES_IO_REMOVE(54,'DERGAM')
 C
       CALL aces_fin
+      RETURN
+      END
+
+
+C ----------------------------------------------------------------------
+C Thin PROGRAM wrapper for the standalone XANTI (MAIN__). ANTI was a
+C PROGRAM until pyaces needed to call it in process (T-28, 2026-11):
+C its body is unchanged and still calls CRAPSI and aces_fin itself.
+C aces_init is reentrant (it re-opens JOBARC and the list I/O and resets
+C /ISTART/ to the whole heap), so in pyaces each call starts from what is
+C on disk, as a separate process would.
+C ----------------------------------------------------------------------
+      PROGRAM XANTI
+      CALL ANTI
       STOP
       END

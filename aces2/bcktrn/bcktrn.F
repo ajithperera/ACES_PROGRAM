@@ -5,7 +5,7 @@ C  ACTIVE MOLECULAR ORBITALS IS THE SAME AS THE NUMBER OF BASIS FUNCTIONS.
 C
 C J.F. STANTON AND J. GAUSS, GAINESVILLE, 1991.
 
-      PROGRAM BCKTRN
+      SUBROUTINE BCKTRN
       IMPLICIT INTEGER (A-Z)
       LOGICAL MBPT2,MBPT3,M4DQ,M4SDQ,M4SDTQ,CCD,QCISD,CCSD,INCORE
       LOGICAL SPHHRM,MOEQAO,ALASKA
@@ -298,5 +298,19 @@ C
       END IF
       CALL ACES_IO_REMOVE(51,'GAMLAM') 
       call aces_fin  
+      RETURN
+      END
+
+
+C ----------------------------------------------------------------------
+C Thin PROGRAM wrapper for the standalone XBCKTRN (MAIN__). BCKTRN was a
+C PROGRAM until pyaces needed to call it in process (T-28, 2026-11):
+C its body is unchanged and still calls CRAPSI and aces_fin itself.
+C aces_init is reentrant (it re-opens JOBARC and the list I/O and resets
+C /ISTART/ to the whole heap), so in pyaces each call starts from what is
+C on disk, as a separate process would.
+C ----------------------------------------------------------------------
+      PROGRAM XBCKTRN
+      CALL BCKTRN
       STOP
       END

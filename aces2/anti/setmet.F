@@ -67,11 +67,11 @@ C
         write(6,3020)NAME3
         EOM=.TRUE.
       ELSEIF(METHOD.EQ.1) THEN
-        call aces_fin 
-        STOP
+C MBPT(2) has no MO gammas to sort here. This was "call aces_fin; STOP",
+C which also ended pyaces' process (T-28); ANTI now returns when it sees
+C MBPT2 set.
         MBPT2=.TRUE.
-        NAME='MBPT(2)'
-        write(6,3000)NAME
+        RETURN
       ELSE IF(METHOD.EQ.2) THEN
        MBPT3=.TRUE.
        NAME='MBPT(3)'

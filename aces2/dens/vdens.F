@@ -90,7 +90,7 @@ C THIS PROGRAM HAS BEEN DEVELOPED AT THE QUANTUM THEORY PROJECT
 C IN 1990-1992 BY J.F. STANTON AND J. GAUSS. EXTENSIONS HAVE BEEN
 C MADE IN KARLSRUHE AS WELL IN AUSTIN.
 C
-      PROGRAM VDENS
+      SUBROUTINE VDENS
       IMPLICIT DOUBLE PRECISION (A-H,O-Z)
       INTEGER POP,VRT,DIRPRD
 CJDW KKB stuff
@@ -1381,5 +1381,19 @@ C
          CALL ACES_AUXCACHE_RESET
       END IF
       call aces_fin  
+      RETURN
+      END
+
+
+C ----------------------------------------------------------------------
+C Thin PROGRAM wrapper for the standalone XDENS (MAIN__). VDENS was a
+C PROGRAM until pyaces needed to call it in process (T-28, 2026-11):
+C its body is unchanged and still calls CRAPSI and aces_fin itself.
+C aces_init is reentrant (it re-opens JOBARC and the list I/O and resets
+C /ISTART/ to the whole heap), so in pyaces each call starts from what is
+C on disk, as a separate process would.
+C ----------------------------------------------------------------------
+      PROGRAM XDENS
+      CALL VDENS
       STOP
-      END 
+      END
