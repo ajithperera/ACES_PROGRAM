@@ -49,7 +49,7 @@ Items that came from [TODO.md](TODO.md) keep their number (`T-<n>`); work that w
 - **Verification:**
   - Local (ifort 2024.0): pyaces 126/126 (the 118 before with every `got=` unchanged, and 8 CHAIN), py-unit 33/33, py-api 19/19.
   - All 8 CHAIN energies agree with the classic run to the 10 decimals the aces2 suite log prints. `s_039`'s second job reads `OLDMOS` and the GUESS file (`@READGS-I`).
-  - ccsd: pending (batched after T-08).
+  - ccsd (ifx 2023.2, PBS 9109, checked together with T-28): pyaces 126/126, py-unit 33/33, py-api 19/19. The 8 CHAIN energies are the same as locally to every printed digit.
 - **Open / notes:** the 23 SCRIPT cases left need programs pyaces has no entry for (xrunpccd's OO-pCCD loop, xa2proc's IRC and parallel finite differences, xerdgrad), or frequencies.
 
 ### T-28. Gradient path: Rungrads and geometry optimization (2026-11-28)
@@ -66,7 +66,12 @@ Items that came from [TODO.md](TODO.md) keep their number (`T-<n>`); work that w
   - Local (ifort 2024.0): aces2 185/185, pyaces 118/118 (60 earlier cases with every `got=` unchanged, 34 OPT, 24 from the upstream merge), py-unit 24/24, py-api 19/19, col-72 check 0. Audit: 0 calls into data, 0 shadows, 1 dup (in the baseline). Suite time 188 s, mostly the KS cases added by the merge.
   - Single-point gradients against xaces2 (SCF RHF/UHF, CCSD RHF/UHF/ROHF, CCSD(T), MP2 RHF/UHF, MP3): `GRADIENT` and `TOTENERG` agree to every printed digit (max |dG| = 0). The frozen-core CCSD reference takes the runchg path, and Rungrads stops on it.
   - Optimizations: 33 of the 34 take as many gradients as xaces2, and their final energies agree to the aces2 log's printed digits (22 to 10 decimals, the rest within 5×10⁻¹⁰).
-  - ccsd: pending (batched after T-29 and T-08).
+  - ccsd (ifx 2023.2, PBS 9109, together with T-29): `git clean -fdXq aces2`, then aces2 and pyaces rebuilt. Results:
+    - aces2 185/185, every `got` value the same as the ccsd run before T-28, so the four converted modules leave the classic programs unchanged there too.
+    - pyaces 126/126, py-unit 33/33, py-api 19/19. The 60 earlier `got=` values are unchanged.
+    - Link audit as locally: 1 finding, in the baseline.
+    - Against the local run, 124 of 126 values agree to every printed digit. `ric_qst2_h2co_hcoh` differs by 1×10⁻¹⁰ (the last printed digit). `cart_constrained_131` differs by 5.6×10⁻⁹. Classic xaces2 itself differs between the two machines on that case, by 4.5×10⁻⁸.
+    - On ccsd, pyaces against classic: 105 identical, 20 within 5×10⁻¹⁰, `cart_constrained_131` 4.8×10⁻⁸.
 - **Open / notes:**
   - `cart_constrained_131` takes 19 gradients against xaces2's 22, and the final energies differ by 3×10⁻⁹. Cycles 1 and 2 agree, and the third geometry differs in the last bits (`@ALIGN_FRAME` residual 2.2×10⁻¹⁵ against 3.1×10⁻¹⁵, Hessian rows at 10⁻¹¹). The constrained optimizer amplifies this, and both runs reach the same minimum.
   - Still excluded: VIB (frequencies), numerical gradients, Hessians, ACCSD(T), EOM, ERD, direct integrals, frozen core, DFT gradients and OEP.
