@@ -130,146 +130,42 @@ for f in $SOURCES; do
 done
 $PYACES_FC $FFLAGS -c gen/aces2py-f2pywrappers.f -o build/aces2py-f2pywrappers.o
 
-# runee.o's own new CALL PROPS(...) (see vprops:props_ in tools/localize.txt)
-# must be redefined to match vprops's renamed copy the SAME way, since it's
-# a pyaces-side .o, not one of aces2's own archives patched in the loop
-# below.
-objcopy --redefine-sym props_=pyaces_vprops_props_ build/runee.o
-
 echo "=== step 4: link ==="
-# Generated fresh every build (not cached) so this can never point at a
-# stale/dead location -- ACES is always this same build's own aces2 tree.
-LIBDIRS=$(find $ACES -maxdepth 2 -iname "*.a" | xargs -n1 dirname | sort -u | sed 's/^/-L/' | tr '\n' ' ')
-LIBNAMES=$(find $ACES -maxdepth 2 -iname "*.a" | xargs -n1 basename | sed -E 's/^lib(.*)\.a$/\1/' | sort -u | sed 's/^/-l/' | tr '\n' ' ')
-# 2026-10-21: standalone aces2 programs pyaces never calls, left out of the
-# link. They were re-enabled in aces2 after 08/2026 (723989ab) and carry
-# their own copies of vcc routines; sorted ahead of -lvcc they won the link
-# (rpa: coreng, e4seng, dmptgss, linear, ...), and UCC(4) case 025 came out
-# 2.5e-5 off while standalone xvcc stayed right.
-for m in a2mix aux rpa scrnc; do
-  LIBNAMES=$(echo " $LIBNAMES " | sed "s/ -l$m / /")
-done
-
-# 12 aces2 modules (intprc, vmol, joda, vcc, vscf, vtran, hbar, lambda, vee,
-# pccd, props, vmol2ja) each have their own Fortran PROGRAM entry (MAIN__) --
-# needed for their standalone xJODA/xVSCF/etc executables (which the classic
-# ACES II driver/test suite depends on), but fatal ("multiple definition of
-# MAIN__") once more than one is pulled into this single shared library.
-# Rather than patching aces2's own sources (that tree must stay untouched --
-# it's also the classic-driver suite's shared source of truth), localize the
-# MAIN__ symbol on disposable copies of just these 12 archives so it no
-# longer collides at link time. aces2's own installed .a files are never
-# modified.
-MAIN_COLLISION_MODULES="hbar joda lambda pccd props vcc vee vmol vmol2ja vscf vtran intprc"
-
-# Every per-module symbol rename (and the reason for it) lives in
-# tools/localize.txt, which tools/collision_audit.py reads as well.
-LOCALIZE=$WORK/tools/localize.txt
-EXTRA_LOCALIZE_SYMBOLS=$(sed 's/#.*//' $LOCALIZE | awk '$1=="rename"{print $2":"$3}' | tr '\n' ' ')
-EXTRA_LOCALIZE_MODULES=$(sed 's/#.*//' $LOCALIZE | awk '$1=="extract"{print $2}' | tr '\n' ' ')
-
-# a2mix, aux, rpa and scrnc were .skip module directories until 723989ab /
-# aff1dc3c re-enabled them. Their archives only began competing in THIS link
-# afterwards -- the classic per-executable builds never link them next to the
-# modules below -- and each arrived carrying same-named copies of routines
-# other modules own: a2mix alone shadows setptr, zero, seeklb, makmap, header,
-# factor, piksr2, prntlo, setlmn, loadint, aainer, civpt and fmc; aux shadows
-# runit; rpa shadows cmpeng, t2t1aa1, t2t1ab1, sinden, srteval and the
-# dmptgss pair. Two of those were already caught the expensive way this
-# session: rpa:cmpeng_ (case 025 lost the singles term and came out 2.49e-05
-# wrong, silently) and a2mix:setptr_ -- a2mix's takes (last,max,type,num) while
-# the 658 call sites in intgrt/vksdint/sbtools/intpack/vscf/oeptools pass
-# sbtools' (stack,type,num), so the KS cases died with "setptr received
-# invalid data type" and a2mix does not even call its own copy.
+# aces2 is ~150 module libraries that were never meant to share a link unit:
+# the same routine name is defined in several of them with different code
+# behind it (vcc's DRAOLAD is not vee's). The classic build gets away with it
+# because each executable links only its own ACES_LINK_LISTS entry, in order.
+# One .so cannot: a name means one thing, and whichever archive the linker
+# reaches first wins for everybody. Until 2026-11 this link put all ~107
+# archives in one group and held it together with ~60 hand-written renames;
+# every collision they fixed was found by a test failing, several by an energy
+# quietly coming out wrong (case 025 2.5e-5 off from rpa's CMPENG).
 #
-# Rather than keep discovering these one failing case at a time, rename every
-# symbol these four share with any other module. --redefine-sym rewrites the
-# definition AND that module's own callers together, so each keeps using its
-# own copy while everyone else goes back to the module they resolved to before
-# these four joined the link. MAIN__ is left to the mechanism below.
-NEWLY_LINKED_MODULES="a2mix aux rpa scrnc"
+# Instead (T-01), each module pyaces enters is partially linked on its own
+# (tools/partial.txt, tools/partial_link.py): `ld -r` over that module's
+# ACES_LINK_LISTS entry in order, the way xMODULE is linked, then every code
+# symbol except the entry points made local. Inside build/part_<module>.o each
+# reference is bound as in the classic executable, and nothing in it can win
+# or lose a name in the link below. COMMON blocks stay global, shared by the
+# modules as they run one after another in this process. acescore is left out
+# of the partial links (its SAVEd state must be one copy) and linked once here.
+while read -r mod entries _; do
+    case "$mod" in ''|'#'*) continue ;; esac
+    python3 $WORK/tools/partial_link.py "$mod" "$entries" $ACES build/part_${mod}.o
+done < $WORK/tools/partial.txt
 
-ALLSYMS=$(mktemp)
-for a in $ACES/lib/lib*.a; do
-    b=$(basename "$a" .a)
-    nm --defined-only "$a" 2>/dev/null | awk -v m="${b#lib}" '$2=="T"{print $3, m}'
-done | sort -u > $ALLSYMS
-for mod in $NEWLY_LINKED_MODULES; do
-    shared=$(awk -v m="$mod" '$2==m{mine[$1]=1} $2!=m{other[$1]=1}
-                              END{for (s in mine) if (s in other) print s}' $ALLSYMS |
-             grep -v '^MAIN__$' | sort)
-    [ -z "$shared" ] && continue
-    echo "shadowed by $mod, renaming: $(echo $shared | tr '\n' ' ')"
-    for sym in $shared; do
-        EXTRA_LOCALIZE_SYMBOLS="$EXTRA_LOCALIZE_SYMBOLS $mod:$sym"
-    done
-    case " $EXTRA_LOCALIZE_MODULES " in
-        *" $mod "*) ;;
-        *) EXTRA_LOCALIZE_MODULES="$EXTRA_LOCALIZE_MODULES $mod" ;;
-    esac
-done
-rm -f $ALLSYMS
-
-# A pair the loop below cannot apply used to vanish without a trace: a module
-# outside both lists is never extracted, and a misspelt symbol is simply not
-# there for objcopy to rename. Either way the collision it was meant to fix
-# stays in the .so. Refuse to link instead.
-bad_pairs=
-for pair in $EXTRA_LOCALIZE_SYMBOLS; do
-    pmod=${pair%%:*}
-    psym=${pair#*:}
-    case " $MAIN_COLLISION_MODULES $EXTRA_LOCALIZE_MODULES " in
-        *" $pmod "*) ;;
-        *) bad_pairs="$bad_pairs
-    $pair: $pmod is neither in MAIN_COLLISION_MODULES nor an extract line of tools/localize.txt"
-           continue ;;
-    esac
-    nm --defined-only $ACES/lib/lib${pmod}.a 2>/dev/null | grep -q " T ${psym}\$" ||
-        bad_pairs="$bad_pairs
-    $pair: lib${pmod}.a defines no T ${psym}"
-done
-if [ -n "$bad_pairs" ]; then
-    echo "tools/localize.txt has renames that cannot be applied:$bad_pairs" >&2
-    exit 1
-fi
-
-PATCHED_LIBDIR=$WORK/build/patched_libs
-# Wipe it first. This directory is linked with -L ahead of aces2's own lib/,
-# so anything left here from a previous build shadows the real archive -- and
-# it is only ever repopulated for the modules in the lists above, so dropping a
-# module from them leaves its stale patched copy in the link line forever.
-# That is not hypothetical: an experiment that briefly added intgrt to the list
-# left a libintgrt.a here from before intgrt_run.F existed, and the next build
-# linked that instead, failing at import with "undefined symbol: intgrt_run_"
-# while nm showed the symbol sitting in aces2/lib/libintgrt.a all along.
-rm -rf $PATCHED_LIBDIR
-mkdir -p $PATCHED_LIBDIR
-for mod in $MAIN_COLLISION_MODULES $EXTRA_LOCALIZE_MODULES; do
-    src_a=$ACES/lib/lib${mod}.a
-    [ -f "$src_a" ] || { echo "expected $src_a not found" >&2; exit 1; }
-    workdir=$(mktemp -d)
-    (cd $workdir && ar x $src_a)
-    for o in $workdir/*.o; do
-        nm "$o" 2>/dev/null | grep -q " T MAIN__$" && objcopy --localize-symbol=MAIN__ "$o"
-        for pair in $EXTRA_LOCALIZE_SYMBOLS; do
-            pmod=${pair%%:*}
-            psym=${pair#*:}
-            [ "$pmod" = "$mod" ] || continue
-            newsym="pyaces_${pmod}_${psym}"
-            objcopy --redefine-sym ${psym}=${newsym} "$o"
-        done
-    done
-    (cd $workdir && ar rcs $PATCHED_LIBDIR/lib${mod}.a *.o)
-    rm -rf $workdir
-done
-
+# What is left is linked the way the classic build links any program:
+# LIST_DEF_LIBS (libr libr_extn acesutil acescore tools) for the pyaces
+# objects and acescore, the MPI stubs, then LDFLAGS_NUMLIBS (MKL first, then
+# lb and linpack). Before 2026-11 lb's reference BLAS came ahead of MKL here.
+# -Map records which member satisfied each reference; tools/collision_audit.py
+# reads it.
 $PYACES_FC -shared -nofor-main -o build/aces2py${EXT_SUFFIX} \
     build/*.o \
-    -L$PATCHED_LIBDIR \
-    $LIBDIRS \
-    -Wl,--start-group $LIBNAMES -Wl,--end-group \
+    -L$ACES/lib \
+    -Wl,--start-group -llibr -llibr_extn -lacesutil -lacescore -ltools -lmpw -lmpistubs -Wl,--end-group \
     -L$MKL -Wl,--start-group -lmkl_intel_ilp64 -lmkl_lapack95_ilp64 -lmkl_sequential -lmkl_core -Wl,--end-group \
-    -lpthread
+    -llb -llinpack -lpthread -Wl,-Map=build/aces2py.map
 
 echo "=== step 5: test import ==="
 cd build
@@ -277,15 +173,12 @@ python3 -c "import aces2py; print('IMPORT OK')"
 
 # A call that binds to a COMMON block instead of a subroutine faults the moment
 # it runs, and nothing else here notices it (see calls_into_data in the audit).
-# Unlike the audit below this one has no judgement call in it, so it fails the
-# build.
+# It has no judgement call in it, so it fails the build.
 python3 $WORK/tools/collision_audit.py --calls
 
-# Which copy of a multiply-defined routine won this link is not something the
-# linker will ever complain about -- it just picks one and everybody lives with
-# it. Every collision fixed above was found by a test failing, several of them
-# by an energy quietly coming out wrong. Report the ones that are still there,
-# and shout if a new one appeared (a re-enabled .skip module is the usual
-# cause). Advisory only: it must not fail a build that otherwise linked.
+# The rest of the audit: COMMON blocks in the partial objects named like a
+# routine the module calls (latent in the classic executable too), and the
+# routines several of the shared libraries define. Advisory only: it must not
+# fail a build that otherwise linked.
 echo "=== step 6: link-resolution audit ==="
 python3 $WORK/tools/collision_audit.py || true

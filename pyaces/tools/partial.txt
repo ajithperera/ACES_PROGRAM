@@ -1,0 +1,20 @@
+# Modules build.sh partially links (tools/partial_link.py), one per line:
+#   module   entry[,entry...]   # who calls it
+# Each is linked over its ACES_LINK_LISTS entry (aces2/Makefiles/GNUmakefile,
+# LIST_DEF_LIBS when it has none) as its classic executable is, acescore left
+# out; only the entries stay global. An entry is the linker name: a Fortran
+# routine whose name has an underscore gets two (JODA_ -> joda__).
+joda     joda__        # Init (aces2_main)
+vmol     ints__        # Runints, and the drivers that start from integrals
+vmol2ja  v2ja_         # Runints and the drivers after it
+vscf     vscf_         # Runscf, Runcc, Runhbar, Runpccd, Runee, Rundirmp2, Runintgrt
+vtran    vtran_        # Runcc, Runhbar, Runpccd, Runee
+intprc   intproc_      # Runcc, Runhbar, Runpccd, Runee
+vcc      vcc_          # Runcc, Runhbar, Runpccd, Runee
+lambda   vlambda_      # Runee
+hbar     hbar__        # Runhbar, Buildhbar
+vee      vee_          # Runee
+props    props__       # Runprops
+vprops   props_        # Runee (vprops's PROPS, not props's PROPS_)
+dirmp2   dirmp2_run_   # Rundirmp2
+intgrt   intgrt_run_   # Runintgrt
