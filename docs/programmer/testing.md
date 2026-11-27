@@ -86,6 +86,9 @@ stops if Slurm gave it more than one node.
 case table. Besides PASS it reports MISMATCH (finished, wrong value),
 FAIL_CLEAN (stopped with a normal ACES error exit), CRASH, NO_RESULT, and
 TIMEOUT.
+Geometry optimizations (category OPT) run as `Optimize`: one `Init()` and
+`Rungrads` per child process, the loop `xaces2` runs with `xjoda`, until
+Joda reports convergence.
 
 `pyaces/tests/run_api_tests.py` tests the in-process API itself: JOBARC
 records (numeric and character), the RHF and UHF SCF drivers, two branches of
