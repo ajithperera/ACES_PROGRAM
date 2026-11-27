@@ -58,7 +58,7 @@ li { margin: 2pt 0; }
     <tr><td><b>Reference commit</b></td><td>master, 2026-10-23 (TODO stage 1 applied)</td></tr>
     <tr><td><b>Written</b></td><td>2026-10-23</td></tr>
     <tr><td><b>Verified</b></td><td>pyaces suite 51/51 PASS on the local workstation (oneAPI 2024.0) and the ccsd server (oneAPI 2023.2); 60/60 on both after the 2026-10-30 reclassification and Runpccd fix</td></tr>
-    <tr><td><b>Link audit</b></td><td>296 collision-baseline entries, 0 COMMON shadows, identical on both machines</td></tr>
+    <tr><td><b>Link audit</b></td><td>Since 2026-11-27 (T-01): 0 calls into data, 0 COMMON shadows, 1 baseline entry (<code>izero_</code>). Before: 296 collision-baseline entries, identical on both machines</td></tr>
   </table>
   <p class="small" style="margin-top:30pt">This manual was written from the source code (<code>pyaces/build.sh</code>, <code>a2_pyf/*.F</code>, the generated
   <code>Main/gen/aces2pymodule.c</code>, the test scripts) and from inspecting the built shared object. Line numbers refer to the reference commit.</p>
@@ -72,8 +72,8 @@ li { margin: 2pt 0; }
   <li><a href="#c2">2. Directory layout</a></li>
   <li><a href="#c3">3. Build environment</a></li>
   <li><a href="#c4">4. Build pipeline (<code>build.sh</code>)</a></li>
-  <li><a href="#c5">5. Linking into one .so: symbol collisions and their fixes</a></li>
-  <li><a href="#c6">6. The link-resolution audit (<code>collision_audit.py</code>)</a></li>
+  <li><a href="#c5">5. Linking into one .so: per-module partial links</a></li>
+  <li><a href="#c6">6. The link audit (<code>collision_audit.py</code>)</a></li>
   <li><a href="#c7">7. The <code>aces2py</code> API</a></li>
   <li><a href="#c8">8. Running calculations</a></li>
   <li><a href="#c9">9. The test suite</a></li>
@@ -97,18 +97,18 @@ state through files on disk (JOBARC, MOINTS, …). pyaces links those modules in
   <div><b>Python</b>: <code>import aces2py</code>; <code>aces2py.Init()</code>; <code>aces2py.Runcc(0)</code>; <code>aces2py.Dgetrecpy("TOTENERG", e)</code></div>
   <div class="arrow">▼ f2py C wrapper (<code>Main/gen/aces2pymodule.c</code>)</div>
   <div><b>pyaces Fortran shims</b>: <code>Main/init.F</code>, <code>a2_pyf/run*.F</code>, <code>a2_pyf/*recpy.F</code>, <code>*lstpy.F</code>, <code>aux_pyaces/*.F</code></div>
-  <div class="arrow">▼ static link (<code>-Wl,--start-group</code> … about 107 archives)</div>
-  <div><b>aces2 archives</b>: <code>aces2/lib/lib*.a</code> (joda, vmol, vscf, vtran, intprc, vcc, lambda, vee, props, intgrt, dirmp2, …), some replaced by patched copies in <code>build/patched_libs</code></div>
+  <div class="arrow">▼ static link</div>
+  <div><b>aces2 modules</b>, each partially linked over its own classic link list (<code>build/part_&lt;module&gt;.o</code>: joda, vmol, vmol2ja, vscf, vtran, intprc, vcc, lambda, hbar, vee, props, vprops, dirmp2, intgrt), and once for everybody acescore, libr, libr_extn, acesutil, tools and the MPI stubs</div>
   <div class="arrow">▼</div>
   <div><b>Intel MKL ILP64 (sequential)</b> and the Intel Fortran runtime</div>
 </div>
 
 <h3>1.1 Key facts</h3>
 <ul>
-  <li><b>The aces2 sources are never touched.</b> pyaces links aces2's <code>.a</code> files as they are. Only for archives with collisions does it make temporary copies and rename symbols in them with <code>objcopy</code>. The aces2 tree is shared with the classic driver and its test suite.</li>
+  <li><b>The aces2 sources are never touched.</b> pyaces links aces2's <code>.a</code> files as they are. The partial links read the archives and write their own objects (chapter 5). The aces2 tree is shared with the classic driver and its test suite.</li>
   <li><b>All integers are 64-bit.</b> aces2 and pyaces are compiled with <code>-i8</code>, and MKL is linked in its ILP64 flavour.</li>
   <li><b>One calculation per process.</b> aces2's COMMON-block state assumes a single use; calling Vtran/Vcc twice in one process has been seen to converge silently to a wrong answer.</li>
-  <li><b>The main risk is at link time.</b> Routines that share a name but differ in implementation were harmless when every executable was linked on its own. In one .so they collide, and the linker silently picks one. The safeguards for this are the core of chapters 5 and 6.</li>
+  <li><b>The main risk is at link time.</b> Routines that share a name but differ in implementation were harmless when every executable was linked on its own. In one .so they collide, and the linker silently picks one. Each module is therefore linked on its own as its classic executable is (chapter 5), and the link is audited (chapter 6).</li>
   <li><b>Tests reuse the aces2 fast suite.</b> Of its 158 cases, the 60 that pyaces can run (SCF 9, CC 39, EOM 8, KS 3, PCCD 1) are executed and their JOBARC energies compared with the reference values to within 1×10<sup>-6</sup> E<sub>h</sub>.</li>
 </ul>
 
@@ -126,22 +126,21 @@ Before exposing a new Fortran routine or linking another aces2 module, read chap
 
 <table>
 <tr><th style="width:30%">Path</th><th style="width:11%">Status</th><th>Contents</th></tr>
-<tr><td><code>build.sh</code></td><td><span class="pill">live</span></td><td>The whole build (about 510 lines): f2py wrapper generation, C/Fortran compilation, patched archives, link, import test, link audit. The history of every collision fix is recorded in its comments.</td></tr>
+<tr><td><code>build.sh</code></td><td><span class="pill">live</span></td><td>The whole build: f2py wrapper generation, C/Fortran compilation, partial links, link, import test, link audit.</td></tr>
 <tr><td><code>Main/init.F</code>, <code>Main/aces2_main.F</code></td><td><span class="pill">live</span></td><td>The <code>Init()</code> entry point. Joda reads ZMAT, then <code>aces_init</code> sets up core memory, flags and lists.</td></tr>
 <tr><td><code>a2_pyf/*.F</code></td><td><span class="pill">live</span></td><td>Wrappers and drivers exposed to Python: <code>run*.F</code>, <code>*recpy.F</code>, <code>*lstpy.F</code>, <code>getlstdimpy.F</code>, <code>*allpy.F</code>, <code>get1ehpy/get2ehpy.F</code>, <code>acesja*.F</code>. They call aces2's own <code>getrec</code>, <code>putrec</code>, <code>getlst</code>, <code>putlst</code>, <code>getall</code>, <code>putall</code>, <code>getcrec</code> and <code>putcrec</code> from the acescore/acesutil archives (until 2026-11-27, T-27, they called <code>a2_*.F</code> copies that differed only in the name, and in <code>a2_getlst</code>/<code>a2_putlst</code> a dropped underscore in <code>_MAX_IO_GRPS</code>/<code>_MAX_IO_FAMS</code> that broke an <code>_ASSERT</code> build). <code>rungrads</code>, <code>run1props</code> and <code>run</code> are excluded from the build.</td></tr>
 <tr><td><code>aux_pyaces/*.F</code></td><td><span class="pill">live</span></td><td><code>init_legacies</code> (initialises legacy COMMON blocks), <code>get1ents</code>/<code>get2eints</code> (read AO integrals from the IIII file), <code>sym_expand</code>.</td></tr>
-<tr><td><code>tools/collision_audit.py</code></td><td><span class="pill">live</span></td><td>The link-resolution audit (chapter 6), with <code>collision_baseline.txt</code> (296 entries) and <code>common_shadow_baseline.txt</code> (0).</td></tr>
+<tr><td><code>tools/collision_audit.py</code></td><td><span class="pill">live</span></td><td>The link audit (chapter 6), with <code>collision_baseline.txt</code> (1 entry).</td></tr>
+<tr><td><code>tools/partial.txt</code>, <code>tools/partial_link.py</code></td><td><span class="pill">live</span></td><td>The modules partially linked, with their entry points, and the script that links one (section 5.1).</td></tr>
 <tr><td><code>pyaces_run_case.py</code></td><td><span class="pill">live</span></td><td>Runs one case in its own process, prints the result as marker lines and writes the records to <code>pyaces_result.npz</code> (8.6).</td></tr>
 <tr><td><code>pyaces_suite_runner.py</code></td><td><span class="pill">live</span></td><td>Runs the 60 cases and grades each one PASS/MISMATCH/… (chapter 9).</td></tr>
 <tr><td><code>classify_suite.py</code>, <code>suite_classification.tsv</code></td><td><span class="pill">live</span></td><td>The table that classifies the aces2 fast-suite cases by category, entry point and reference value, and the script that generates it. <b>The TSV is generated; never edit it by hand</b> (section 9.4).</td></tr>
 <tr><td><code>docs/</code></td><td><span class="pill">live</span></td><td>This manual (HTML source and PDF).</td></tr>
 <tr><td><code>Main/gen/</code></td><td><span class="pill gen">generated</span></td><td>f2py output: <code>aces2pymodule.c</code>, <code>aces2py-f2pywrappers.f</code>.</td></tr>
-<tr><td><code>Main/build/</code></td><td><span class="pill gen">generated</span></td><td>All <code>.o</code> files and the final <code>aces2py.cpython-312-x86_64-linux-gnu.so</code>.</td></tr>
-<tr><td><code>build/patched_libs/</code></td><td><span class="pill gen">generated</span></td><td>Copies of aces2 archives with renamed symbols (about 37). Wiped and rebuilt on every build.</td></tr>
+<tr><td><code>Main/build/</code></td><td><span class="pill gen">generated</span></td><td>All <code>.o</code> files, the partial objects <code>part_&lt;module&gt;.o</code>, the link map <code>aces2py.map</code> and the final <code>aces2py.cpython-312-x86_64-linux-gnu.so</code>.</td></tr>
 <tr><td><code>f2py_gen.log</code></td><td><span class="pill gen">generated</span></td><td>The f2py wrapper-generation log. Read it to see how the wrappers were built.</td></tr>
 <tr><td><code>tests/</code></td><td><span class="pill">live</span></td><td>API tests: <code>api_cases.py</code> (the tests and their ZMATs) and <code>run_api_tests.py</code> (section 9.5); <code>unit_tests.py</code>, which needs no build (9.6).</td></tr>
 <tr><td><code>python/</code></td><td><span class="pill">live</span></td><td>The <code>pyaces</code> Python package (<code>pyproject.toml</code>, <code>python/pyaces/</code>): lower-case in-process wrappers, a subprocess <code>run()</code>, and the MO-list tables in <code>pyaces.moio</code> (section 7.7).</td></tr>
-<tr><td><code>tools/localize.txt</code></td><td><span class="pill">live</span></td><td>Every symbol rename and extracted module, one per line with its reason, plus the history of how each was found (section 5.2).</td></tr>
 <tr><td><code>README</code>, <code>frequently_asked_questions</code>, <code>LICENSE</code></td><td><span class="pill legacy">legacy</span></td><td>Old acespy build notes and the generic f2py FAQ; LICENSE (GPL v3) is still in force (Appendix A).</td></tr>
 </table>
 
@@ -221,8 +220,8 @@ Passing every source would also wrap internal helpers, whose all-caps F77 names 
 <tr><th style="width:17%">Step</th><th>Command / action</th><th style="width:25%">Output</th></tr>
 <tr><td>1. Generate wrappers</td><td><code>python3 -m numpy.f2py $PYF_SOURCES -m aces2py --build-dir gen</code> (generate only, no <code>-c</code>). Then a <code>sed</code> lower-cases the first argument of every <code>F_FUNC(Name,…)</code>: ifx exports lower-case symbols such as <code>init_</code>, but f2py uses the source spelling <code>Init</code>.</td><td><code>gen/aces2pymodule.c</code><br><code>gen/aces2py-f2pywrappers.f</code><br><code>f2py_gen.log</code></td></tr>
 <tr><td>2. Compile C</td><td><code>$PYACES_CC -DNDEBUG -fPIC -O2 -I. -I$NUMPY_INC -I$PY_INC -I$F2PY_SRC</code> on the module C file and <code>fortranobject.c</code>.</td><td><code>build/aces2pymodule.o</code>, <code>build/fortranobject.o</code></td></tr>
-<tr><td>3. Compile Fortran</td><td>Compile <code>$SOURCES</code> and the f2py wrapper with the <code>FFLAGS</code> below. Then <code>objcopy --redefine-sym props_=pyaces_vprops_props_ build/runee.o</code>, so Runee calls the renamed vprops PROPS.</td><td><code>build/*.o</code></td></tr>
-<tr><td>4. Link</td><td>Build LIBDIRS/LIBNAMES, build the patched archives for colliding modules (chapter 5), then <code>ifx -shared -nofor-main</code>.</td><td><code>build/aces2py.cpython-312-x86_64-linux-gnu.so</code></td></tr>
+<tr><td>3. Compile Fortran</td><td>Compile <code>$SOURCES</code> and the f2py wrapper with the <code>FFLAGS</code> below.</td><td><code>build/*.o</code></td></tr>
+<tr><td>4. Link</td><td>Partially link each module of <code>tools/partial.txt</code> (5.1), then <code>ifx -shared -nofor-main</code> with the shared libraries (5.2).</td><td><code>build/part_*.o</code>, <code>build/aces2py.map</code>, <code>build/aces2py.cpython-312-x86_64-linux-gnu.so</code></td></tr>
 <tr><td>5. Import test</td><td><code>python3 -c "import aces2py; print('IMPORT OK')"</code>, then <code>collision_audit.py --calls</code> (section 6.1). Either failure fails the build (<code>set -e</code>).</td><td>none</td></tr>
 <tr><td>6. Link audit</td><td><code>python3 tools/collision_audit.py || true</code>. Advisory only; it never fails the build.</td><td><code>@COLLISION_AUDIT:</code> lines in the log</td></tr>
 </table>
@@ -240,125 +239,128 @@ Passing every source would also wrap internal helpers, whose all-caps F77 names 
 </ul>
 
 <h4>Link command</h4>
-<pre><code>ifx -shared -nofor-main -o build/aces2py${EXT_SUFFIX} build/*.o \
-    -L$PATCHED_LIBDIR $LIBDIRS -Wl,--start-group $LIBNAMES -Wl,--end-group \
-    -L$MKL -Wl,--start-group -lmkl_intel_ilp64 -lmkl_lapack95_ilp64 \
-           -lmkl_sequential -lmkl_core -Wl,--end-group -lpthread</code></pre>
-<ul>
-  <li><code>LIBDIRS</code>/<code>LIBNAMES</code> are regenerated every build from <code>find $ACES -maxdepth 2 -iname "*.a"</code> (sorted, de-duplicated). All aces2 archives sit in one group, so circular dependencies resolve.</li>
-  <li><code>-L$PATCHED_LIBDIR</code> comes first, so a patched copy wins over the original archive of the same name.</li>
-  <li><code>-nofor-main</code> stops ifx from requiring its own main program.</li>
-</ul>
+<p>See section 5.2.</p>
 </section>
 
 <!-- ============================ 5 ============================ -->
 <section id="c5">
-<h2>5. Linking into one .so: symbol collisions and their fixes</h2>
+<h2>5. Linking into one .so: per-module partial links</h2>
 
-<p>The classic ACES II build links each module into its own executable. Routines that <b>share a name but not an implementation</b>, such as vcc's
-<code>FINISH</code> and lambda's <code>FINISH</code>, were therefore harmless. pyaces puts all of them into one .so, so the linker picks one copy and hands it to every caller,
-without a warning. The result is a segfault, <code>@GETLST: List (x,y) does not exist</code>, or a <b>silently wrong energy</b>.
-The pyaces link step has four safeguards against this.</p>
+<p>The classic ACES II build links each module into its own executable from that module's entry in <code>ACES_LINK_LISTS</code> (<code>aces2/Makefiles/GNUmakefile</code>), in order.
+Routines that <b>share a name but not an implementation</b>, such as vcc's <code>FINISH</code> and lambda's <code>FINISH</code>, are therefore harmless there.
+In one .so a name means one thing: whichever copy the linker reaches first serves every caller, without a warning. The result is a segfault,
+<code>@GETLST: List (x,y) does not exist</code>, or a <b>silently wrong energy</b>. Since 2026-11-27 (T-01) the build avoids this by linking every module pyaces enters
+the way its classic executable is linked, on its own, before the final link.</p>
 
-<h3>5.1 Localizing MAIN__</h3>
-<p>Twelve modules (<code>hbar joda lambda pccd props vcc vee vmol vmol2ja vscf vtran intprc</code>, <code>MAIN_COLLISION_MODULES</code>) contain a Fortran PROGRAM,
-so each defines <code>MAIN__</code>. The standalone executables need it, but in one .so it means "multiple definition of MAIN__".
-The build extracts each of these archives with <code>ar x</code> into a temporary directory, applies <code>objcopy --localize-symbol=MAIN__</code> to the objects that define it,
-and repacks them as <code>build/patched_libs/lib&lt;mod&gt;.a</code>. aces2's own <code>.a</code> files are not modified.</p>
-
-<h3>5.2 <code>tools/localize.txt</code>: renaming the losing copy</h3>
-<p>Each <code>rename &lt;module&gt; &lt;symbol&gt;</code> line in <code>tools/localize.txt</code> (63 today, each with its reason) becomes a <code>module:symbol</code> pair in build.sh's <code>EXTRA_LOCALIZE_SYMBOLS</code>, and each <code>extract &lt;module&gt;</code> line an entry of <code>EXTRA_LOCALIZE_MODULES</code>. For each pair the build applies
-<code>objcopy --redefine-sym sym=pyaces_&lt;mod&gt;_sym</code> to <b>every object</b> in that module's archive. The definition and the module's own calls are renamed together,
-so the losing module keeps using its own implementation under the new name, and the original name is left to the winner.</p>
-<div class="warn"><b>Rule</b>: a rename only takes effect if its module is extracted, i.e. in <code>MAIN_COLLISION_MODULES</code> or on an <code>extract</code> line. Before patching, the build checks every pair: if the module is not extracted, or its archive defines no <code>T</code> symbol of that name, the build stops with <code>tools/localize.txt has renames that cannot be applied</code>. Keep extract lines that have no rename of their own (libr2): repacking an archive reorders its members, which can change which duplicate wins.</div>
-<p>The build used <code>--localize-symbol</code> at first, but that sent the losing module's own calls to the winner (lambda's <code>vlamcc</code> ended up calling vcc's FINISH), so on 2026-08-11 it switched to <code>--redefine-sym</code>.</p>
-
-<h4>Main collisions resolved so far</h4>
+<h3>5.1 Partial links (<code>tools/partial.txt</code>, <code>tools/partial_link.py</code>)</h3>
+<p><code>tools/partial.txt</code> lists the modules and their entry points, one per line. For each, build step 4 runs
+<code>python3 tools/partial_link.py &lt;module&gt; &lt;entries&gt; $ACES build/part_&lt;module&gt;.o</code>, which:</p>
+<ol>
+  <li>reads the module's list from <code>ACES_LINK_LISTS</code> (<code>${LIST_DEF_LIBS}</code> = <code>libr:libr_extn:acesutil:acescore:tools</code> expanded, <code>LIST_DEF_LIBS</code> alone for a module without an entry, <code>&lt;module&gt;mods</code> appended as the makefile does);</li>
+  <li>runs <code>ld -r -o part_&lt;module&gt;.o -u &lt;entry&gt;… lib&lt;a&gt;.a lib&lt;b&gt;.a …</code> over those archives in that order, each scanned once, as the classic link scans them. Every reference the list can resolve is bound inside the object as in x&lt;module&gt;. The archives are aces2's own, unmodified;</li>
+  <li>leaves <b>acescore</b> out (<code>SHARED</code> in the script). It keeps state in SAVEd locals as well as in COMMON blocks: <code>aces_init</code> remembers that memory is already allocated. With a copy per module, V2JA's copy started over and found no memory (<code>@V2JA: Insufficient memory available</code>, every case). acescore's routines are defined nowhere else these lists reach (a2proc and libc4 are not on them), so leaving it to the final link binds them as before;</li>
+  <li>makes every defined code symbol local except the entries (<code>objcopy --keep-global-symbols</code>), so nothing inside can win or lose a name in the final link. <code>MAIN__</code> is local too;</li>
+  <li>keeps every data symbol global: the modules run one after another in this process and share their state through COMMON blocks (<code>/flags/</code>, <code>/icore/</code>, <code>/lists/</code>, …). A block that some member defines outright (BLOCK DATA such as acescore's <code>ja_flags_</code>, or <code>machsp_</code>, <code>timeinfo_</code>) is made weak (<code>--weaken-symbols</code>), so it merges with the final link's copy instead of being defined twice.</li>
+</ol>
 <table>
-<tr><th style="width:30%">Symbol</th><th style="width:26%">Renamed (losing) copy</th><th>Symptom / note</th></tr>
-<tr><td><code>FINISH</code></td><td>lambda, molcas</td><td>Runcc reported the iteration-0 TOTENERG instead of the converged one</td></tr>
-<tr><td><code>GSCHMIDT</code></td><td>joda, libr, vcceh, vea</td><td>SIGSEGV from an argument-count mismatch</td></tr>
-<tr><td><code>MODF</code></td><td>lambda, fsip, vcceh, hcmult, vea, lcct</td><td>Failures on EOM paths</td></tr>
-<tr><td><code>EXPDEN</code>, <code>PROPS</code> and vprops helpers</td><td>props, vcceh / vprops</td><td>Dipole calculation in Runee</td></tr>
-<tr><td><code>HBARXC</code>, <code>DT2INT2</code>, <code>DRAOLAD</code>, <code>T2TOAO</code>, <code>GETAOINF</code>, <code>Z2TOMO</code></td><td>vcceh, lcct, hcmult, lambda, vee, dens</td><td>GETLST "list does not exist"; Z2TOMO gave an error of about 1e-5</td></tr>
-<tr><td><code>W45T3DRV</code></td><td>lambda</td><td>lambda's 8-argument copy won over trp's 4-argument one</td></tr>
-<tr><td><code>CMPENG</code></td><td>rpa</td><td>Singles term dropped: a silent 2.49e-05 error</td></tr>
-<tr><td><code>XGEMM</code></td><td>tools</td><td>Illegal argument passed to DGEMM</td></tr>
-<tr><td><code>CHECK_T2</code>, <code>INITIN/INITSN/DIISLST/DODIIS0</code></td><td>ringcc / lambda</td><td>vcc used other modules' DIIS and initialisation routines</td></tr>
-<tr><td><code>ABCD</code> (COMMON shadow)</td><td>intgrt</td><td>Every KS case faulted on instruction fetch (section 5.4)</td></tr>
-<tr><td><code>getdt1</code>, <code>fndmaxs</code>, <code>t2l2rng</code>, <code>r1l2y2c</code></td><td>vcc, vee, lcct, lcct</td><td>The winner depended on link order (make 4.2 vs 4.3); pinned in eab3c4e6</td></tr>
-<tr><td><code>SYMEQV</code></td><td>joda</td><td>ecplib's ECP_MAIN got joda's copy (0 for a generating atom, not the orbit index), so ECP1INTS covered one of two equivalent atoms and vscf stopped on its length (T-22). ecplib is a library module, so the audit did not see it</td></tr>
+<tr><th style="width:14%">Module</th><th style="width:16%">Entry</th><th>Archives of the partial link (acescore left out)</th></tr>
+<tr><td>joda</td><td><code>joda__</code></td><td>joda symcor ecplib libr libr_extn acesutil tools</td></tr>
+<tr><td>vmol</td><td><code>ints__</code></td><td>vmol ecplib intgrt sbtools libr libr_extn acesutil tools</td></tr>
+<tr><td>vmol2ja</td><td><code>v2ja_</code></td><td>vmol2ja ecplib libr libr_extn acesutil tools</td></tr>
+<tr><td>vscf</td><td><code>vscf_</code></td><td>vscf libr intgrt sbtools oeptools gamess acesutil tools molcas</td></tr>
+<tr><td>vtran, intprc</td><td><code>vtran_</code>, <code>intproc_</code></td><td>the module, libr libr_extn acesutil tools</td></tr>
+<tr><td>vcc</td><td><code>vcc_</code></td><td>vcc trp librt3 libr2 crust pccd libr libr_extn acesutil tools vcc</td></tr>
+<tr><td>lambda</td><td><code>vlambda_</code></td><td>lambda trp librt3 libr2 vcc pccd libr libr_extn acesutil tools vcc libr2</td></tr>
+<tr><td>hbar</td><td><code>hbar__</code></td><td>hbar vcc lambda libr2 libr libr_extn acesutil tools</td></tr>
+<tr><td>vee</td><td><code>vee_</code></td><td>vee trp librt3 libr2 crust hbar vcc blockdave pccd libr libr_extn acesutil tools</td></tr>
+<tr><td>props, vprops</td><td><code>props__</code>, <code>props_</code></td><td>the module, libr libr_extn acesutil tools (Runprops calls props's <code>PROPS_</code>, Runee vprops's <code>PROPS</code>)</td></tr>
+<tr><td>dirmp2</td><td><code>dirmp2_run_</code></td><td>dirmp2 libr gamess tools</td></tr>
+<tr><td>intgrt</td><td><code>intgrt_run_</code></td><td>intgrt libr sbtools tools</td></tr>
 </table>
-<p class="small">The cause and diagnosis of each entry are recorded next to its entry in <code>tools/localize.txt</code>.</p>
+<p>A module's partial object carries its own copy of each library routine it uses (libr, libr2, tools, …), hidden. The .so grew from 9.9 MB to 11.5 MB.
+Entries are linker names: a Fortran routine whose name contains an underscore gets two (<code>JODA_</code> → <code>joda__</code>).</p>
 
-<h3>5.3 <code>NEWLY_LINKED_MODULES</code>: bulk handling of re-enabled modules</h3>
-<p><code>a2mix aux rpa scrnc</code> were <code>.skip</code> directories until they were re-enabled, so the classic build never linked them next to the other modules.
-The build collects the <code>T</code> symbols of every <code>aces2/lib/lib*.a</code> and automatically adds to <code>EXTRA_LOCALIZE_SYMBOLS</code> every symbol (except
-<code>MAIN__</code>) that one of these four modules shares with another module. The log shows <code>shadowed by &lt;mod&gt;, renaming: …</code>.</p>
+<h3>5.2 The final link</h3>
+<pre><code>ifx -shared -nofor-main -o build/aces2py${EXT_SUFFIX} build/*.o \
+    -L$ACES/lib -Wl,--start-group -llibr -llibr_extn -lacesutil -lacescore -ltools \
+                                  -lmpw -lmpistubs -Wl,--end-group \
+    -L$MKL -Wl,--start-group -lmkl_intel_ilp64 -lmkl_lapack95_ilp64 \
+           -lmkl_sequential -lmkl_core -Wl,--end-group \
+    -llb -llinpack -lpthread -Wl,-Map=build/aces2py.map</code></pre>
+<ul>
+  <li><code>build/*.o</code> holds the pyaces objects and the partial objects. What they still need is linked the way the classic build links any program: <code>LIST_DEF_LIBS</code>, the MPI stubs (<code>mpw</code>, <code>mpistubs</code>; dirmp2 calls <code>mpw_init</code>), then <code>LDFLAGS_NUMLIBS</code>, MKL first and then lb and linpack (<code>aces2/Makefiles/GNUmakefile.src</code>).</li>
+  <li>In the 2026-11-27 build the link takes 52 members from acescore, 21 from tools, 4 each from libr and acesutil, 3 from mpistubs, 2 from mpw and 1 from lb; no module archive is linked here at all.</li>
+  <li><b>BLAS:</b> until 2026-11 the group of all archives came before MKL, so lb's reference BLAS (<code>dgemm</code>, <code>dgesv</code>, … 89 members) served everything. Now MKL does, as in the classic executables.</li>
+  <li><code>-Map</code> records which member satisfied each reference; the audit reads it (chapter 6), and so can you: <code>grep -A1 'libtools.a(izero.o)' Main/build/aces2py.map</code>.</li>
+  <li><code>-nofor-main</code> stops ifx from requiring its own main program. A reference nothing resolves is left undefined by <code>-shared</code>; the import test (step 5) loads the module with <code>RTLD_NOW</code> and fails on it.</li>
+</ul>
 
-<h3>5.4 COMMON blocks that shadow subroutines</h3>
+<h3>5.3 COMMON blocks that shadow subroutines</h3>
 <p>A Fortran <code>COMMON /abcd/</code> emits a tentative symbol <code>abcd_</code> (<code>C</code> in <code>nm</code>). A subroutine <code>ABCD</code> is also <code>abcd_</code>.
 If the COMMON satisfies the reference before the linker extracts the object holding the subroutine, <code>call abcd</code> jumps into zero-filled BSS.
-The symptom is a SIGSEGV on instruction fetch, recognisable in gdb by <code>si_addr == $pc</code>.</p>
-<ul>
-  <li><b>rename-definer</b>: if only the defining module calls the routine, add <code>rename &lt;definer&gt; &lt;sym&gt;</code> to <code>tools/localize.txt</code> (e.g. <code>rename intgrt abcd_</code>).</li>
-  <li><b>rename-commons</b>: if other modules call it too, renaming would orphan them, so the COMMON block has to move instead.</li>
-</ul>
-<p>Nine latent cases (mopac <code>deriv/grid/local/polar</code>, nddo <code>guess/local</code>, aces2 and ccd_light <code>energy</code>, pdens <code>one/tab</code>, vdint <code>sym2</code>) were renamed ahead of time.</p>
+The symptom is a SIGSEGV on instruction fetch, recognisable in gdb by <code>si_addr == $pc</code>. In the one-group link this blocked every KS case (seven modules declare
+<code>common /abcd/</code>; vscf wanted intgrt's 8-line <code>SUBROUTINE ABCD</code>). A partial link binds such a name exactly as the classic executable does, so a
+shadow can only be one the classic executable has too; the audit lists any (none today). Calls from pyaces's own objects and from the partial objects into data are checked by <code>--calls</code>, which fails the build.</p>
 
-<h3>5.5 Keeping patched_libs clean</h3>
-<p><code>build/patched_libs</code> comes before aces2/lib on the <code>-L</code> path, so a stale file there shadows the real archive. A <code>libintgrt.a</code> left over from an
-experiment once caused <code>undefined symbol: intgrt_run_</code>. The directory is now removed and rebuilt on every build.</p>
+<h3>5.4 Before T-01: one group and a rename list</h3>
+<p>From 2026-08 to 2026-11 the link put all ~107 aces2 archives in one <code>--start-group</code> and patched copies of about 37 of them: <code>MAIN__</code> localized in the twelve with a PROGRAM, ~60 hand-written
+<code>objcopy --redefine-sym</code> renames (<code>tools/localize.txt</code>), and every symbol a2mix, aux, rpa and scrnc shared with another module renamed in bulk. Every rename was found by a test failing.
+The ones below were the most instructive; each of these routines is now bound as in its classic executable without any rename.</p>
+<table>
+<tr><th style="width:30%">Symbol</th><th style="width:26%">Copy that was renamed</th><th>Symptom</th></tr>
+<tr><td><code>FINISH</code></td><td>lambda, molcas</td><td>Runcc reported the iteration-0 TOTENERG instead of the converged one</td></tr>
+<tr><td><code>GSCHMIDT</code></td><td>joda, libr, vcceh, vea</td><td>SIGSEGV from an argument-count mismatch</td></tr>
+<tr><td><code>HBARXC</code>, <code>DT2INT2</code>, <code>DRAOLAD</code>, <code>T2TOAO</code>, <code>GETAOINF</code>, <code>Z2TOMO</code></td><td>vcceh, lcct, hcmult, lambda, vee, dens</td><td>GETLST "list does not exist"; Z2TOMO gave an error of about 1e-5</td></tr>
+<tr><td><code>CMPENG</code></td><td>rpa</td><td>Singles term dropped: a silent 2.49e-05 error</td></tr>
+<tr><td><code>XGEMM</code></td><td>tools</td><td>Illegal argument passed to DGEMM</td></tr>
+<tr><td><code>ABCD</code> (COMMON shadow)</td><td>intgrt</td><td>Every KS case faulted on instruction fetch</td></tr>
+<tr><td><code>getdt1</code>, <code>fndmaxs</code>, <code>t2l2rng</code>, <code>r1l2y2c</code></td><td>vcc, vee, lcct, lcct</td><td>The winner depended on link order (make 4.2 vs 4.3)</td></tr>
+<tr><td><code>SYMEQV</code></td><td>joda</td><td>ecplib's ECP_MAIN got joda's copy, so vscf stopped on ECP1INTS's length (T-22)</td></tr>
+</table>
+<p class="small">The full list with each diagnosis is <code>pyaces/tools/localize.txt</code> as of commit <code>f6552327</code> (<code>git show f6552327:pyaces/tools/localize.txt</code>).</p>
 
-<h3>5.6 Finding out which copy won</h3>
-<pre><code># First choice: ask the linker (add to the link command)
--Wl,-trace-symbol=getdt1_
-# Fallback: match the size in the .so against the archives
-nm -S Main/build/aces2py*.so | grep ' getdt1_$'
-nm -S ../aces2/lib/libvcc.a ../aces2/lib/libvee.a | grep ' getdt1_$'
+<h3>5.5 Finding out what a name is bound to</h3>
+<pre><code># Which member of a shared library served a reference, and for whom
+grep -B1 -A1 'izero_' Main/build/aces2py.map
+# What a partial object still needs from the final link
+nm --undefined-only Main/build/part_vcc.o
+# The routines a partial object contains (local, lower-case t) and exports (T)
+nm Main/build/part_vcc.o | grep -iE ' t (finish|vcc)_$'
 # COMMON shadow check: B or D instead of T means data, not code
-nm Main/build/aces2py*.so | grep -E ' (abcd_|hbar_)$'
-# Which symbol does a pyaces object actually call?
-nm Main/build/runhbar.o | grep -i hbar</code></pre>
+nm Main/build/aces2py*.so | grep -E ' (abcd_|hbar_)$'</code></pre>
 </section>
 
 <!-- ============================ 6 ============================ -->
 <section id="c6">
-<h2>6. The link-resolution audit (<code>collision_audit.py</code>)</h2>
+<h2>6. The link audit (<code>collision_audit.py</code>)</h2>
 
-<p>It runs automatically as build step 6 and can also be run by hand. It needs an already built <code>Main/build/aces2py*.so</code>.</p>
-<pre><code>python3 tools/collision_audit.py            # report against the baselines
-python3 tools/collision_audit.py --update   # overwrite both baseline files with the current findings
-python3 tools/collision_audit.py --calls    # fail if a pyaces call binds to data (run by build step 5)</code></pre>
+<p>Build steps 5 and 6 run it; it can also be run by hand on a built <code>Main/build/aces2py*.so</code>.</p>
+<pre><code>python3 tools/collision_audit.py            # report against the baseline
+python3 tools/collision_audit.py --update   # accept the current findings as the baseline
+python3 tools/collision_audit.py --calls    # fail if a call binds to data (build step 5)</code></pre>
 
 <h3>6.1 What it checks</h3>
-<p><b>(1) Resolution differences.</b> For every symbol defined by more than one module:</p>
-<ol>
-  <li>Reconstruct the classic link order from <code>ACES_LINK_LISTS</code> in <code>aces2/Makefiles/GNUmakefile</code>.</li>
-  <li>Identify the copy actually in the .so by its <code>nm -S</code> size (skipped if sizes cannot tell the copies apart).</li>
-  <li>For each calling module, compare it with the copy the classic build would have given (its own copy, otherwise the first library in its link list that defines the symbol).</li>
-  <li>If the two differ, and their comment-stripped sources differ too, report <code>symbol winner classic caller</code>.</li>
-</ol>
-<p>Pairs already renamed by <code>build.sh</code> are excluded; the audit reads the rename lines of <code>tools/localize.txt</code> and <code>NEWLY_LINKED_MODULES</code> from build.sh.</p>
-<p><b>(2) COMMON shadows.</b> It reports symbols that are <code>T</code> in one archive and <code>C</code> in another and B/b/D/d in the .so, with a verdict of
-<code>rename-definer</code> or <code>rename-commons</code>.</p>
-<p><b>(3) Calls bound to data</b> (<code>--calls</code>). Every <code>U</code> symbol in pyaces's own Fortran objects (<code>Main/build/*.o</code> except the two C objects) is a call, because Fortran references COMMON blocks as <code>C</code>. If the .so defines that name as data (B/b/D/d), the call would jump into a COMMON block. This catches the case (2) cannot, where no subroutine of that name exists anywhere (the <code>hbar_</code> defect). It is not advisory: build step 5 runs it and any hit fails the build.</p>
+<ul>
+  <li><b>calls</b> (<code>--calls</code>): every <code>U</code> symbol in the pyaces objects and the partial objects (<code>Main/build/*.o</code> except the two C objects) is a call, because Fortran references COMMON blocks as <code>C</code>. If the .so defines that name as data, the call would jump into a COMMON block (Runhbar once called lambda's <code>COMMON /HBAR/</code>). Not advisory: any hit fails the build.</li>
+  <li><b>shadow</b>: a COMMON block in a partial object that has the name of a routine some library on that module's list defines and calls (5.3).</li>
+  <li><b>dup</b>: a routine that more than one library of the final link defines, with the library the link took (from <code>aces2py.map</code>), the others, and whether the comment-stripped sources are the same. The taken copy serves every caller outside the partial objects.</li>
+</ul>
 
 <h3>6.2 Reading the output</h3>
-<pre><code>@COLLISION_AUDIT: 0 subroutines shadowed by a same-named COMMON block ...
-@COLLISION_AUDIT: 296 resolution differences (296 in the baseline)
-  resolved since the baseline: ...             # in the baseline, now gone
-@COLLISION_AUDIT: NEW resolution differences ...
-    getdt1_   .so gives vcc, lcct expects lcct   # new: needs action</code></pre>
+<pre><code>@COLLISION_AUDIT: 0 calls from pyaces or partial objects bound to data instead of code
+@COLLISION_AUDIT: 1 findings (1 in the baseline): 0 COMMON shadows in partial objects,
+                  1 routines several shared libraries define (1 with different code)
+  gone since the baseline: ...                  # in the baseline, now gone
+@COLLISION_AUDIT: NEW findings -- check them, then accept them with ... --update
+    dup izero_ tools libr differs</code></pre>
+<p>The one baseline entry is <code>izero_</code>: tools' C version serves acescore, libr has a Fortran one. They do the same thing; the sources differ only in language. The classic link gives acescore tools' too, the next library after it.</p>
 
-<h3>6.3 When NEW entries appear</h3>
+<h3>6.3 When NEW findings appear</h3>
 <ol>
-  <li>Compare the two implementations (argument count, list numbers, what they compute). If they compute the same thing, the entry can be accepted into the baseline.</li>
-  <li>If they differ, choose the copy to rename and add <code>rename &lt;loser&gt; &lt;symbol&gt;</code> to <code>tools/localize.txt</code>, with an <code>extract &lt;loser&gt;</code> line if the module is not extracted yet.</li>
-  <li>Rebuild pyaces and confirm the NEW entry is gone and no other symbol flipped. Adding a module to the processed set can change how its other symbols resolve.</li>
-  <li>Update the baseline with <code>--update</code> only after the suite has passed.</li>
+  <li><b>shadow</b>: the classic executable has the same latent fault. Find out whether the path is reachable; the fix belongs in aces2 (move or rename the COMMON block).</li>
+  <li><b>dup</b>: compare the implementations. If they compute the same thing, accept it with <code>--update</code>. If not, the copy the classic link would give is the one that should win: check the library order of the final link.</li>
+  <li>A new module in <code>tools/partial.txt</code> or a changed <code>ACES_LINK_LISTS</code> entry changes the partial objects, not the final link; run the suite.</li>
 </ol>
-<div class="warn"><b>The baseline is not a to-do list</b>: its 296 entries are known, accepted differences. Renaming 42 "safe-looking" entries in one pass once dropped the suite from 45 to 31 PASS. Also, <code>ACES_LINK_LISTS</code> only covers modules that build executables, so callers inside library modules (libr, libr2, tools, acescore, ecplib, …) are invisible to the audit; ecplib's call to SYMEQV was one (T-22). Calls from pyaces's own objects into COMMON blocks are covered separately by <code>--calls</code>.</div>
 </section>
 
 <!-- ============================ 7 ============================ -->
@@ -390,7 +392,7 @@ f2py wraps those arrays as "input", so if the dtype or memory layout is wrong it
 <tr><td><code>Runhbar(Iuhf)</code>, <code>Buildhbar()</code></td><td><code>runhbar.F</code>, <code>buildhbar.F</code></td><td>The Runcc steps, then <code>Hbar_</code>. If SCF is done (<code>SCFEVCA0</code>) it starts at Vtran; if CC is done (<code>CC_DONE</code>) it runs only Hbar. Buildhbar reads iuhf from <code>IFLAGS(11)</code>. <b>Do not call it after Runcc</b>: it takes the SCF-done branch and runs Vtran a second time.</td></tr>
 <tr><td><code>Runprops(Iuhf)</code></td><td><code>runprops.F</code></td><td><code>Props_</code></td></tr>
 <tr><td><code>Runpccd(Iuhf)</code></td><td><code>runpccd.F</code></td><td>Single-point pCCD after <code>Init()</code>, as xrunpccd's HF/KS branch: Ints, V2ja, Vscf, Vtran, Intproc, Vcc. Orbital-optimized pCCD (<code>PROGRAM=PCCD</code>) is not reachable.</td></tr>
-<tr><td><code>Runee(Iuhf)</code></td><td><code>runee.F</code></td><td>Self-contained EOM-CC: Joda, aces_init, Ints, V2ja, vprops Props (renamed copy), Vscf, Vtran, Intproc, Vcc, Vlambda, Vee. <b>Do not call <code>Init()</code> before it.</b></td></tr>
+<tr><td><code>Runee(Iuhf)</code></td><td><code>runee.F</code></td><td>Self-contained EOM-CC: Joda, aces_init, Ints, V2ja, vprops Props, Vscf, Vtran, Intproc, Vcc, Vlambda, Vee. <b>Do not call <code>Init()</code> before it.</b></td></tr>
 <tr><td><code>Rundirmp2(Iuhf)</code></td><td><code>rundirmp2.F</code></td><td>SCF if needed, then <code>Dirmp2_run(0)</code>. Iuhf is not forwarded.</td></tr>
 <tr><td><code>Runintgrt(Iuhf)</code></td><td><code>runintgrt.F</code></td><td>SCF if needed, then <code>Intgrt_run</code> (KS/DFT numerical integration, XC energy)</td></tr>
 <tr><td><code>Acesjafin()</code> / <code>Acesjainit()</code></td><td><code>acesjafin.F</code> / <code>acesjainit.F</code></td><td>Close (flush) / reopen the JOBARC session. Reopening an already open session is a hard <code>aces_exit</code>.</td></tr>
@@ -623,13 +625,7 @@ cd pyaces && python3 tests/unit_tests.py -v Run       # one class, verbose</code
     </ul></li>
   <li><b>Add a lower-case wrapper</b> to <code>python/pyaces/drivers.py</code> (and to <code>runner.ENTRY_POINTS</code> if it is a calculation entry point). A calculation stage goes through <code>_stage()</code>, and <code>_parts()</code> must say which parts it runs in each branch.</li>
   <li><b>Add the file to <code>PYF_SOURCES</code> in <code>build.sh</code>.</b> The <code>a2_pyf/*.F</code> glob compiles it automatically unless it is on the exclusion list.</li>
-  <li><b>Handle collisions.</b>
-    <ul>
-      <li>If a newly pulled-in module has a PROGRAM, add it to <code>MAIN_COLLISION_MODULES</code>.</li>
-      <li>For a same-named routine, add <code>rename &lt;loser&gt; &lt;sym_&gt;</code> (and <code>extract &lt;loser&gt;</code> if needed) to <code>tools/localize.txt</code>.</li>
-      <li>If a pyaces object calls a renamed routine directly, add an <code>objcopy --redefine-sym</code> after step 3 (as done for <code>runee.o</code>).</li>
-      <li>If you re-enable a <code>.skip</code> module, add it to <code>NEWLY_LINKED_MODULES</code>.</li>
-    </ul></li>
+  <li><b>If the routine enters a module pyaces did not use before</b>, add a line for it to <code>tools/partial.txt</code> (module and entry symbol); it is then linked over that module's classic list (5.1). Routines in acescore, libr, acesutil and tools need nothing.</li>
   <li><b>Build and check</b>: "IMPORT OK", the new wrapper in the second (source-case) module build in <code>f2py_gen.log</code>, and <code>print(aces2py.&lt;Name&gt;.__doc__)</code>.</li>
   <li><b>Handle NEW audit entries</b> as described in section 6.3.</li>
   <li><b>Check that every name you call is code</b>: <code>nm Main/build/&lt;name&gt;.o</code> lists the undefined symbols your object calls, and <code>nm Main/build/aces2py*.so | grep ' &lt;sym&gt;$'</code> must show <code>T</code>. <code>B</code> or <code>D</code> means the call is bound to a COMMON block.</li>
@@ -648,7 +644,7 @@ cd pyaces && python3 tests/unit_tests.py -v Run       # one class, verbose</code
 <table>
 <tr><th style="width:38%">What changed</th><th>What to verify</th></tr>
 <tr><td>Fortran in a2_pyf / Main</td><td>pyaces build, IMPORT OK, suite 60/60, <code>nm</code> check of the changed objects</td></tr>
-<tr><td>Rename lists in build.sh</td><td>Audit (no NEW entries; any "resolved" entries are intended), suite, then <code>--update</code></td></tr>
+<tr><td><code>tools/partial.txt</code>, <code>partial_link.py</code> or the final link</td><td>Audit (no NEW findings), suite 60/60 with every <code>got=</code> unchanged, then <code>--update</code> if a finding was accepted</td></tr>
 <tr><td>aces2 sources or flags</td><td><code>git clean -fdXq aces2</code>, rebuild aces2 and pyaces, aces2 suite 158/158, pyaces 60/60, audit</td></tr>
 <tr><td>Toolchain / another machine</td><td>All of the above, plus identical audit results on both machines</td></tr>
 </table>
@@ -668,7 +664,7 @@ cd pyaces && python3 tests/unit_tests.py -v Run       # one class, verbose</code
 <div class="note"><b>Fixed on 2026-10-23 (TODO stage 1: T-03, T-04, T-07, T-16)</b>
 <ul>
 <li><b>Calls bound to data</b>: <code>collision_audit.py --calls</code> now fails the build when a pyaces object calls a name the .so defines as data (section 6.1). It reports both <code>hbar_</code> calls when run against the pre-f97a9759 objects.</li>
-<li><b>Rename pairs that cannot apply</b>: the build stops instead of ignoring them (section 5.2), and <code>objcopy</code> errors are no longer discarded.</li>
+<li><b>Rename pairs that cannot apply</b>: the build stopped instead of ignoring them, and <code>objcopy</code> errors were no longer discarded (the renames went with T-01, 5.4).</li>
 <li><b>Python version</b>: the extension suffix comes from <code>EXT_SUFFIX</code> instead of a hard-coded <code>cpython-312</code>.</li>
 <li><b>Test roll-up and classifier</b>: the roll-up counts every status, the former hand edits are rules in <code>classify()</code> with a <code>--check</code> mode, and the runner's default run directory is inside the repository (sections 9.1–9.4).</li>
 </ul></div>
@@ -705,6 +701,8 @@ cd pyaces && python3 tests/unit_tests.py -v Run       # one class, verbose</code
 <tr><td>2026-11-16</td><td>T-24: <code>iuhf</code> is optional in the drivers and <code>run()</code>, taken from IFLAGS(11) as <code>aces_init</code> does (it agrees with the suite's classification in all 60 cases; the ZMAT-text guess got 035.ccsd wrong); a wrong value raises <code>ValueError</code>; <code>reference_iuhf()</code>; the worker accepts <code>auto</code>.</td></tr>
 <tr><td>2026-11-17</td><td>T-25: the worker writes the records to <code>pyaces_result.npz</code>; <code>run(records=...)</code> returns whole float64/int64 records in <code>Result.records</code>, and the value is no longer parsed from the log. The suite output is unchanged. API test <code>run_records</code> (16 in all).</td></tr>
 <tr><td>2026-11-18</td><td>T-26: <code>tests/unit_tests.py</code>, 24 <code>unittest</code> tests that do not load <code>aces2py</code> (<code>iuhf_from_zmat</code>, <code>moio</code>, record names, the driver checks, <code>run()</code> against a stand-in worker); <code>run_tests.sh pyaces</code> runs them before the API tests as the <code>py-unit</code> row (9.6).</td></tr>
+<tr><td>2026-11-27</td><td>T-27: the eight <code>a2_*.F</code> copies (aces2's record and list routines under another name) removed; the wrappers call aces2's own <code>getrec</code>, <code>getlst</code>, … .</td></tr>
+<tr><td>2026-11-27</td><td>T-01: every module pyaces enters is partially linked over its classic link list (<code>tools/partial.txt</code>, <code>partial_link.py</code>); the one-group link, the patched archives, the <code>MAIN__</code> localization and all renames (<code>tools/localize.txt</code>) removed; the final link is <code>LIST_DEF_LIBS</code>, MPI stubs, MKL, lb, linpack, so MKL rather than lb's reference BLAS serves BLAS calls. Suite 60/60 with every <code>got=</code> unchanged, 13% faster; the audit rewritten (chapter 6).</td></tr>
 </table>
 
 <h3>12.2 Deployment on the ccsd server</h3>

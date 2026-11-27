@@ -197,10 +197,10 @@ some compilable code. Identical everywhere and never called. Leave it.
 
 ## Not covered
 
-- Symbols duplicated across *different* archives. pyaces handles those for
-  its single `.so` with `pyaces/tools/localize.txt` and
-  `collision_audit.py`; the aces2 binaries link only a handful of archives
-  each.
+- Symbols duplicated across *different* archives. The aces2 binaries link
+  only a handful of archives each, and pyaces links every module it uses
+  over that module's own list (`pyaces/tools/partial.txt`,
+  `partial_link.py`; `collision_audit.py` checks the rest).
 - aces3 and the pyaces glue code.
 - `xfsip` (main object `fs.o`) and `xrspdens1` (a second binary in
   `rspdens/`): `--trace` cannot get their link lines and skips them. By
