@@ -32,10 +32,10 @@
 
       Flag = 0
       File = "JOBARC"
-      Call A2_getrec(Flag,File,"NBASTOT",Length,I)
+      Call getrec(Flag,File,"NBASTOT",Length,I)
       If (Length .Gt. 0) Then
          Flag = 1
-         Call A2_getrec(Flag,File,"NBASTOT",Length,Nao)
+         Call getrec(Flag,File,"NBASTOT",Length,Nao)
       Else
          Write(6,"(a,a)")" The number of basis functions have not been",
      +                   " recorded. Most likely initilization"
@@ -63,8 +63,8 @@
          Return
       Endif 
   
-      Call A2_getrec(Flag,File,"NIRREP  ",Ione,Nirrep)
-      Call A2_getrec(Flag,File,"NUMBASIR",NIrrep,Nbfirr)
+      Call getrec(Flag,File,"NIRREP  ",Ione,Nirrep)
+      Call getrec(Flag,File,"NUMBASIR",NIrrep,Nbfirr)
       Maxfns = 0 
       Do I = 1,Nirrep
          Maxfns = Max(Maxfns,Nbfirr(I)) 

@@ -10,7 +10,7 @@
 
       Flag = 20
       File = "JOBARC"
-      Call A2_getrec(Flag,File,Name,Length,IDest)
+      Call getrec(Flag,File,Name,Length,IDest)
      
       Return
       End

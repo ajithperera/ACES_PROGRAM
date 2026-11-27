@@ -11,7 +11,7 @@ Cf2py intent(out) Length
 
       Flag = 0
       File = "JOBARC"
-      Call A2_getrec(Flag,File,Name,Length,Dest)
+      Call getrec(Flag,File,Name,Length,Dest)
 
       Return
       End

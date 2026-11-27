@@ -11,7 +11,7 @@
       Flag = 20
       File = "JOBARC"
 CSSS      Write(6,"(a,i4)") " The requested record length", Length 
-      Call A2_getrec(Flag,File,Name,Length,Dest)
+      Call getrec(Flag,File,Name,Length,Dest)
 
       Return
       End

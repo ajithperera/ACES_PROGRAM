@@ -27,7 +27,7 @@ C the end of Source).
          Return
       Endif
 
-      Call A2_putall(Source,Length,Irrep,Right_index)
+      Call putall(Source,Length,Irrep,Right_index)
 
       Return
       End

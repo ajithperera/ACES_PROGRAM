@@ -25,10 +25,10 @@ C another basis leave Dest zero.
 
       Flag = 0
       File = "JOBARC"
-      Call A2_getrec(Flag,File,"NBASTOT",Length,I)
+      Call getrec(Flag,File,"NBASTOT",Length,I)
       If (Length .Gt. 0) Then
          Flag = 1
-         Call A2_getrec(Flag,File,"NBASTOT",Length,Nao)
+         Call getrec(Flag,File,"NBASTOT",Length,Nao)
       Else
          Write(6,"(a,a)")" @Get2ehpy: NBASTOT is not in JOBARC; run",
      +                   " Init first"

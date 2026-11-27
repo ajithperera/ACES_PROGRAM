@@ -45,7 +45,7 @@ C exist, the column range is outside it or Destn is too short.
       Endif
 
       Obsolete = 1 
-      Call A2_getlst(Destn,Column_Index,No_columns,Obsolete,Left_index,
+      Call getlst(Destn,Column_Index,No_columns,Obsolete,Left_index,
      +               Right_index)
 
       Return

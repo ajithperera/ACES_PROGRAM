@@ -10,7 +10,7 @@
 
       Flag = 20
       File = "JOBARC"
-      Call A2_putrec(Flag,File,Name,Length,Source)
+      Call putrec(Flag,File,Name,Length,Source)
      
       Return
       End

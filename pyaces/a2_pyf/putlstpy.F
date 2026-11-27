@@ -40,7 +40,7 @@ C outside it or Source (Ndim long) is too short.
       Endif
 
       Obsolete = 1 
-      Call A2_putlst(Source,Column_Index,No_columns,Obsolete,Left_index,
+      Call putlst(Source,Column_Index,No_columns,Obsolete,Left_index,
      +               Right_index)
 
       Return

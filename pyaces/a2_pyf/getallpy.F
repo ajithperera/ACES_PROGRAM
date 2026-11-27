@@ -28,7 +28,7 @@ C getall runs past the end of Destn.
          Return
       Endif
 
-      Call A2_getall(Destn,Length,Irrep,Right_index)
+      Call getall(Destn,Length,Irrep,Right_index)
 
       Return
       End

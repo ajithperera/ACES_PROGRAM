@@ -117,8 +117,10 @@ $PYACES_CC -DNDEBUG -fPIC -O2 -I. -I$NUMPY_INC -I$PY_INC -I$F2PY_SRC \
     -c $F2PY_SRC/fortranobject.c -o build/fortranobject.o
 
 echo "=== step 3: compile Fortran sources ==="
-# -DF_64BIT as aces2's makefiles set it for -i8: a2_getcrec/a2_putcrec count a
-# character record in 8-byte words, like the getcrec/putcrec linked from aces2.
+# -DF_64BIT as aces2's makefiles set it for -i8, so aces2's headers (maxbasfn.par,
+# mxcbf.par, ...) mean the same here as in the archives linked below. The
+# wrappers call aces2's own getrec/putrec/getlst/putlst/getall/putall/getcrec/
+# putcrec; renamed a2_* copies of them were dropped on 2026-11-27 (T-27).
 FFLAGS="-diag-disable=10448 -i8 -fPIC -fp-model strict -O1 -assume minus0 -D__fortran -D__fortran77 -D_INTEL -D_RECL_IS_WORDS_ -DF_64BIT -I$ACES/include -I$ACES/acescore/include -I. -FI"
 
 for f in $SOURCES; do
