@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+"""xaces2 for the suite's CHAIN cases (T-29): run the job in the current
+directory through pyaces instead of the classic driver.
+
+pyaces_suite_runner.py puts this directory first on PATH and runs the case's
+SCRIPT as the aces2 suite does, so the script's own steps (files it writes,
+saves to $USERDIR and moves back, its cleanups) are unchanged and only the
+xaces2 jobs change hands. Each job is classified as a ZMAT case would be
+(classify_suite.classify) and run by pyaces_run_case.py with that entry point,
+in a process of its own. A job pyaces cannot run fails here, with the reason,
+rather than falling back to the real xaces2.
+"""
+import os
+import subprocess
+import sys
+
+PYACES = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, PYACES)
+import classify_suite  # noqa: E402
+
+if not os.path.isfile("ZMAT"):
+    print("@PYACES_XACES2: no ZMAT in the current directory")
+    sys.exit(1)
+kw, starred = classify_suite.parse_zmat_keywords("ZMAT")
+cat, reason, entrypoint, iuhf = classify_suite.classify("ZMAT", kw, starred)
+if cat not in classify_suite.RUNNABLE:
+    print(f"@PYACES_XACES2: pyaces does not run this job: {reason}")
+    sys.exit(1)
+print(f"PYACES_XACES2: {cat} job, {entrypoint}", flush=True)
+r = subprocess.run([sys.executable, "-u", os.path.join(PYACES, "pyaces_run_case.py"),
+                    ".", entrypoint, str(iuhf), "TOTENERG"])
+sys.exit(r.returncode)

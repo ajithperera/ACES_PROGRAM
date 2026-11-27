@@ -111,7 +111,7 @@ name	category	reason	entrypoint	iuhf	record	ref_value
 153.eomgrad	EXCLUDED	optimization: EOM gradients (xvee and the EOM densities)		0	TOTENERG	-0.762725089278E+02
 b3lyp_ch2_uks	KS	KS via Runintgrt: SCF then intgrt_run, same order as the classic driver	Runintgrt	1	TOTENERG	-3.9121672827793E+01
 b3lyp_h2o_rks	KS	KS via Runintgrt: SCF then intgrt_run, same order as the classic driver	Runintgrt	0	TOTENERG	-7.6383288963014E+01
-basis_fallback_h2o	SCRIPT	chained multi-job case, out of scope for pass 1			TOTENERG	-7.5013036960830E+01
+basis_fallback_h2o	CHAIN	1 xaces2 job(s) (Runcc), each through script_bin/xaces2	Script		TOTENERG	-7.5013036960830E+01
 beh2_d2h_eomee	EOM	CALC=CCSD EXCITE=EOMEE ESTATE_PROP=	Runee	1	TOTENER2	-1.53307393052E+01
 camb3lyp_ch2_uks	KS	KS via Runintgrt: SCF then intgrt_run, same order as the classic driver	Runintgrt	1	TOTENERG	-3.9121407481873E+01
 camb3lyp_ch2_uks_erd	KS	KS via Runintgrt: SCF then intgrt_run, same order as the classic driver	Runintgrt	1	TOTENERG	-3.9121407481873E+01
@@ -128,11 +128,11 @@ camqtp02_h2o_rks	KS	KS via Runintgrt: SCF then intgrt_run, same order as the cla
 camqtp02_h2o_rks_erd	KS	KS via Runintgrt: SCF then intgrt_run, same order as the classic driver	Runintgrt	0	TOTENERG	-7.6292658514276E+01
 cart_constrained_131	OPT	starred variables, CALC=SCF: Init()+Rungrads per cycle until Joda sets JODADONE	Optimize	0	TOTENERG	-1.679849004110E+02
 cart_rfa_hooh	OPT	starred variables, CALC=SCF: Init()+Rungrads per cycle until Joda sets JODADONE	Optimize	0	TOTENERG	-1.507647867620E+02
-erd_grad_c2h4_mp2_sph	SCRIPT	chained multi-job case, out of scope for pass 1			TOTENERG	-7.831520122660E+01
-erd_grad_cl2_ecp_mp2	SCRIPT	chained multi-job case, out of scope for pass 1			TOTENERG	-2.934635765130E+01
-erd_grad_hco_qrhf_ccsd	SCRIPT	chained multi-job case, out of scope for pass 1			TOTENERG	-1.135677970680E+02
-erd_grad_nh2_rohf_ccsd	SCRIPT	chained multi-job case, out of scope for pass 1			TOTENERG	-5.575617998120E+01
-erd_grad_nh2_uhf_mp2	SCRIPT	chained multi-job case, out of scope for pass 1			TOTENERG	-5.573667311420E+01
+erd_grad_c2h4_mp2_sph	SCRIPT	sources erdgrad_check.sh, which runs more than xaces2			TOTENERG	-7.831520122660E+01
+erd_grad_cl2_ecp_mp2	SCRIPT	sources erdgrad_check.sh, which runs more than xaces2			TOTENERG	-2.934635765130E+01
+erd_grad_hco_qrhf_ccsd	SCRIPT	sources erdgrad_check.sh, which runs more than xaces2			TOTENERG	-1.135677970680E+02
+erd_grad_nh2_rohf_ccsd	SCRIPT	sources erdgrad_check.sh, which runs more than xaces2			TOTENERG	-5.575617998120E+01
+erd_grad_nh2_uhf_mp2	SCRIPT	sources erdgrad_check.sh, which runs more than xaces2			TOTENERG	-5.573667311420E+01
 erd_opt_h2o_ccsd	EXCLUDED	optimization: INTEGRALS=ERD (xerdints, xerdgrad)		0	TOTENERG	-7.627254832660E+01
 h2_ccsd_rhf_sto3g_symoff	CC	CALC=CCSD	Runcc	0	TOTENERG	-1.1372633595310E+00
 h2_ccsd_rhf_sto3g_symon	CC	CALC=CCSD	Runcc	0	TOTENERG	-1.1372633595310E+00
@@ -142,7 +142,7 @@ h2o_ccsd_rhf_sto3g_symoff	CC	CALC=CCSD	Runcc	0	TOTENERG	-7.5013036960829E+01
 h2o_ccsd_rhf_sto3g_symon	CC	CALC=CCSD	Runcc	0	TOTENERG	-7.5013036960830E+01
 h2o_ccsd_uhf_sto3g_symoff	CC	CALC=CCSD	Runcc	1	TOTENERG	-7.5013036960830E+01
 h2o_ccsd_uhf_sto3g_symon	CC	CALC=CCSD	Runcc	1	TOTENERG	-7.5013036960830E+01
-irc_hcoh_reverse	SCRIPT	chained multi-job case, out of scope for pass 1			TOTENERG	-1.130622774560E+02
+irc_hcoh_reverse	SCRIPT	runs xa2proc itself, not only xaces2			TOTENERG	-1.130622774560E+02
 lcblyp_h2o_rks	KS	KS via Runintgrt: SCF then intgrt_run, same order as the classic driver	Runintgrt	0	TOTENERG	-7.6265013867952E+01
 lcqtp_ch2_uks	KS	KS via Runintgrt: SCF then intgrt_run, same order as the classic driver	Runintgrt	1	TOTENERG	-3.9012747794664E+01
 lcqtp_h2o_rks	KS	KS via Runintgrt: SCF then intgrt_run, same order as the classic driver	Runintgrt	0	TOTENERG	-7.6266733480239E+01
@@ -151,15 +151,15 @@ oep2_h2o	EXCLUDED	SCF_TYPE=OEP*: scf_eneg.F runs xintpack and xintpack2vmol befo
 oep2sc_h2o	EXCLUDED	SCF_TYPE=OEP*: scf_eneg.F runs xintpack and xintpack2vmol before xvscf; pyaces has no entry point for either		0	TOTENERG	-7.62352132622E+01
 oepx_h2o	EXCLUDED	SCF_TYPE=OEP*: scf_eneg.F runs xintpack and xintpack2vmol before xvscf; pyaces has no entry point for either		0	TOTENERG	-7.60256741392E+01
 pccd_h2o_sto3g	PCCD	CALC=PCCD	Runpccd	0	TOTENERG	-7.4988498185196E+01
-pccd_oo_rfo_ccd_h2o	SCRIPT	chained multi-job case, out of scope for pass 1			TOTENERG	-7.50122317254E+01
-pccd_oo_rfo_doci_h2o	SCRIPT	chained multi-job case, out of scope for pass 1			DOCIENER	-7.5005667504051E+01
-pccd_oo_rfo_fc_h2o_symoff	SCRIPT	chained multi-job case, out of scope for pass 1			TOTENERG	-7.60531931768E+01
-pccd_oo_rfo_fc_h2o_symon	SCRIPT	chained multi-job case, out of scope for pass 1			TOTENERG	-7.60367084266E+01
-pccd_oo_rfo_h2o_symoff	SCRIPT	chained multi-job case, out of scope for pass 1			TOTENERG	-7.500566550373600E+01
-pccd_oo_rfo_h2o_symon	SCRIPT	chained multi-job case, out of scope for pass 1			TOTENERG	-7.499206590503000E+01
-pccd_oo_rfo_lccd_h2o	SCRIPT	chained multi-job case, out of scope for pass 1			TOTENERG	-7.50129333320E+01
-pccd_oo_rfo_n2_zeromode	SCRIPT	chained multi-job case, out of scope for pass 1			TOTENERG	-1.08977153587E+02
-pccd_oo_rfo_tguess_h2o	SCRIPT	chained multi-job case, out of scope for pass 1			TOTENERG	-7.49939037245E+01
+pccd_oo_rfo_ccd_h2o	SCRIPT	runs xjoda, xrunpccd itself, not only xaces2			TOTENERG	-7.50122317254E+01
+pccd_oo_rfo_doci_h2o	SCRIPT	runs xjoda, xoorot, xrunpccd itself, not only xaces2			DOCIENER	-7.5005667504051E+01
+pccd_oo_rfo_fc_h2o_symoff	SCRIPT	runs xjoda, xrunpccd itself, not only xaces2			TOTENERG	-7.60531931768E+01
+pccd_oo_rfo_fc_h2o_symon	SCRIPT	runs xjoda, xrunpccd itself, not only xaces2			TOTENERG	-7.60367084266E+01
+pccd_oo_rfo_h2o_symoff	SCRIPT	runs xjoda, xrunpccd itself, not only xaces2			TOTENERG	-7.500566550373600E+01
+pccd_oo_rfo_h2o_symon	SCRIPT	runs xjoda, xrunpccd itself, not only xaces2			TOTENERG	-7.499206590503000E+01
+pccd_oo_rfo_lccd_h2o	SCRIPT	runs xjoda, xrunpccd itself, not only xaces2			TOTENERG	-7.50129333320E+01
+pccd_oo_rfo_n2_zeromode	SCRIPT	runs xjoda, xrunpccd itself, not only xaces2			TOTENERG	-1.08977153587E+02
+pccd_oo_rfo_tguess_h2o	SCRIPT	runs xjoda, xoorot, xrunpccd itself, not only xaces2			TOTENERG	-7.49939037245E+01
 pccd_oo_rfo_xaces2_h2o	EXCLUDED	PROGRAM=PCCD: aces2/main.F hands the job to xrunpccd, which runs xjoda again and the OO-pCCD loop; Runpccd does not		0	TOTENERG	-7.500566550373600E+01
 qtp17_ch2_uks	KS	KS via Runintgrt: SCF then intgrt_run, same order as the classic driver	Runintgrt	1	TOTENERG	-3.8968733793801E+01
 qtp17_ch2_uks_erd	KS	KS via Runintgrt: SCF then intgrt_run, same order as the classic driver	Runintgrt	1	TOTENERG	-3.8968733793800E+01
@@ -169,18 +169,18 @@ ric_constrained_130	OPT	starred variables, CALC=SCF: Init()+Rungrads per cycle u
 ric_evfts_exact_hcoh	EXCLUDED	optimization: a Hessian during the optimization (xvdint, xcphf)		0	TOTENERG	-1.130500519970E+02
 ric_qst2_h2co_hcoh	OPT	GEOM_OPT=RIC, CALC=SCF: Init()+Rungrads per cycle until Joda sets JODADONE	Optimize	0	TOTENERG	-1.130500519800E+02
 ric_qst3_h2co_h2_co	OPT	GEOM_OPT=RIC, CALC=SCF: Init()+Rungrads per cycle until Joda sets JODADONE	Optimize	0	TOTENERG	-1.130500312190E+02
-s_001h	SCRIPT	chained multi-job case, out of scope for pass 1			TOTENERG	-7.558462426600E+01
-s_034	SCRIPT	chained multi-job case, out of scope for pass 1			TOTENERG	-9.224604267850E+01
-s_038	SCRIPT	chained multi-job case, out of scope for pass 1			SCFENEG	-0.760458665073E+02
-s_039	SCRIPT	chained multi-job case, out of scope for pass 1			TOTENERG	-7.564631778020E+01
-s_040	SCRIPT	chained multi-job case, out of scope for pass 1			TOTENERG	-7.601074649130E+01
-s_075a	SCRIPT	chained multi-job case, out of scope for pass 1			TOTENERG	-7.623053628170E+01
-s_075b	SCRIPT	chained multi-job case, out of scope for pass 1			TOTENERG	-7.626985514330E+01
-s_075c	SCRIPT	chained multi-job case, out of scope for pass 1			TOTENERG	-7.626985514330E+01
-s_108	SCRIPT	chained multi-job case, out of scope for pass 1			TOTENERG	-7.596092321080E+01
-s_119a	SCRIPT	chained multi-job case, out of scope for pass 1			TOTENERG	-0.100247877712E+03
-s_119b	SCRIPT	chained multi-job case, out of scope for pass 1			TOTENERG	-2.231161391850E+02
-s_119c	SCRIPT	chained multi-job case, out of scope for pass 1			TOTENERG	-5.572668511700E+01
-s_119d	SCRIPT	chained multi-job case, out of scope for pass 1			TOTENERG	-5.575627852340E+01
-s_119e	SCRIPT	chained multi-job case, out of scope for pass 1			TOTENERG	-5.575624009370E+01
-s_122a.bw	SCRIPT	chained multi-job case, out of scope for pass 1			TOTENERG	-3.900457634500E+01
+s_001h	SCRIPT	runs xa2proc, xj, xjoda, xvdint, xvmol, xvmol2ja, xvscf itself, not only xaces2			TOTENERG	-7.558462426600E+01
+s_034	SCRIPT	job 1 of 2: VIB=EXACT (Hessian/gradient path)			TOTENERG	-9.224604267850E+01
+s_038	SCRIPT	job 1 of 1: VIB=EXACT (Hessian/gradient path)			SCFENEG	-0.760458665073E+02
+s_039	CHAIN	2 xaces2 job(s) (Runscf, Runscf), each through script_bin/xaces2	Script		TOTENERG	-7.564631778020E+01
+s_040	CHAIN	2 xaces2 job(s) (Optimize, Optimize), each through script_bin/xaces2	Script		TOTENERG	-7.601074649130E+01
+s_075a	SCRIPT	job 1 of 1: VIB=FINDIF (Hessian/gradient path)			TOTENERG	-7.623053628170E+01
+s_075b	SCRIPT	job 1 of 1: PROPS=EOM_NLO: higher-order properties after the energy, which no pyaces entry point computes			TOTENERG	-7.626985514330E+01
+s_075c	SCRIPT	job 1 of 1: PROPS=EOM_NLO: higher-order properties after the energy, which no pyaces entry point computes			TOTENERG	-7.626985514330E+01
+s_108	CHAIN	2 xaces2 job(s) (Runscf, Runscf), each through script_bin/xaces2	Script		TOTENERG	-7.596092321080E+01
+s_119a	SCRIPT	job 1 of 2: HFSTABILITY=FOLLOW: precc.F re-runs vtran/intprc off the SCFKICK record after the SCF is rotated			TOTENERG	-0.100247877712E+03
+s_119b	SCRIPT	job 2 of 2: VIB=FINDIF (Hessian/gradient path)			TOTENERG	-2.231161391850E+02
+s_119c	CHAIN	2 xaces2 job(s) (Runscf, Optimize), each through script_bin/xaces2	Script		TOTENERG	-5.572668511700E+01
+s_119d	CHAIN	2 xaces2 job(s) (Runscf, Optimize), each through script_bin/xaces2	Script		TOTENERG	-5.575627852340E+01
+s_119e	CHAIN	2 xaces2 job(s) (Runscf, Optimize), each through script_bin/xaces2	Script		TOTENERG	-5.575624009370E+01
+s_122a.bw	CHAIN	1 xaces2 job(s) (Runcc), each through script_bin/xaces2	Script		TOTENERG	-3.900457634500E+01

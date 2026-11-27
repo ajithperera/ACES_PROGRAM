@@ -19,6 +19,9 @@ SUCCESS value) are what pyaces_suite_runner.py reads and did not change.
 entrypoint is an aces2py Run* entry (Runscf, Runcc, Rungrads, Runee, ...) or
 Optimize, a geometry optimization: one Init()+Rungrads cycle per child process
 (entrypoint Optcycle), as xaces2 runs xjoda and the gradient programs.
+Readrec runs nothing: it opens the JOBARC a finished job left in <workdir> and
+saves the records, as the aces2 suite reads them with xa2proc after a SCRIPT
+case (the suite's CHAIN cases, T-29).
 Runee is self-contained (calls Joda_()/aces_init() itself, same as Init()
 does) -- skip Init() for it, call Runee directly. All others: Init() first.
 
@@ -237,6 +240,10 @@ try:
         print(f"PYACES_CASE: optimization converged, {n - 1} gradients")
         if IUHF is None:
             IUHF = 0 if _int_record("IFLAGS")[10] == 0 else 1
+    elif ENTRYPOINT == "Readrec":
+        aces2py.Acesjainit()
+        if IUHF is None:
+            IUHF = 0 if _int_record("IFLAGS")[10] == 0 else 1
     elif ENTRYPOINT != "Runee":
         print("PYACES_CASE: calling Init()")
         aces2py.Init()
@@ -254,7 +261,7 @@ try:
         print("PYACES_CASE: Runscf returned OK")
         run_fno_preliminary_pass()
 
-    if ENTRYPOINT != "Optimize":
+    if ENTRYPOINT not in ("Optimize", "Readrec"):
         fn = getattr(aces2py, ENTRYPOINT)
         print(f"PYACES_CASE: calling {ENTRYPOINT}({IUHF})")
         fn(IUHF)
@@ -301,6 +308,11 @@ try:
     with open(RESULT_FILE + ".tmp", "wb") as f:
         np.savez(f, **arrays)
     os.replace(RESULT_FILE + ".tmp", RESULT_FILE)
+    # Close JOBARC, which writes JAINDX, as every ACES II program ends
+    # (aces_fin): the directory then holds a finished job, for the next job
+    # of a CHAIN script or the Readrec after it (T-29). Until then JOBARC
+    # held only what its buffers had flushed.
+    aces2py.Acesjafin()
 except SystemExit:
     raise
 except Exception:

@@ -5,8 +5,13 @@ Runprops, Runee, Rundirmp2, Runintgrt and Rungrads. Geometry optimizations with
 analytic gradients run as Optimize (category OPT, T-28): pyaces_run_case.py
 runs one Init()+Rungrads cycle per process until Joda reports convergence.
 Numerical gradients, frequencies (VIB) and the gradient routes Rungrads does
-not run are excluded. SCRIPT (chained multi-job) cases are out of scope too --
-different driver shape entirely.
+not run are excluded.
+
+A case with a SCRIPT instead of a ZMAT chains several jobs in a shell script.
+It is CHAIN (T-29) when the script runs no ACES II program but xaces2 and every
+ZMAT it writes is one of the categories above: the suite runner then runs the
+script itself, with script_bin/xaces2, which runs each job through pyaces,
+first on PATH. Any other script stays SCRIPT, with the reason.
 
   python3 classify_suite.py           # rewrite suite_classification.tsv
   python3 classify_suite.py --check   # exit 1 if the TSV differs from the rules
@@ -32,6 +37,8 @@ CC_METHODS = {
     "CCD+ST(CCD)", "BD", "BD(T)", "CCSDTQ", "CCSDT-4",
 }
 PCCD_METHODS = {"PCCD", "PCCD(T)"}
+# Categories the suite runner runs, one pyaces_run_case.py entry point each.
+RUNNABLE = ("SCF", "CC", "EOM", "PCCD", "KS", "OPT")
 EOM_MARKERS = {"EOM", "EOM-CCSD", "EOM-CCSD(T)", "EOMCC", "EOMEE", "EOMIP", "EOMEA"}
 
 
@@ -168,6 +175,12 @@ def classify(name, kw, starred):
     if kw.get("SCF_TYPE", "").startswith("OEP"):
         reasons.append("SCF_TYPE=OEP*: scf_eneg.F runs xintpack and xintpack2vmol "
                        "before xvscf; pyaces has no entry point for either")
+    # PROPS=EOM_NLO, NMR, J_FC, ...: init.F's Higher_order_props, response
+    # passes after the energy that no pyaces entry point runs.
+    props = kw.get("PROPS", "")
+    if props not in ("", "OFF", "NONE", "0", "FIRST_ORDER", "1"):
+        reasons.append(f"PROPS={props}: higher-order properties after the "
+                       "energy, which no pyaces entry point computes")
     if kw.get("PROGRAM", "") == "PCCD":
         reasons.append("PROGRAM=PCCD: aces2/main.F hands the job to xrunpccd, which "
                        "runs xjoda again and the OO-pCCD loop; Runpccd does not")
@@ -221,6 +234,42 @@ def classify(name, kw, starred):
     return "CC", f"CALC={calc}", "Runcc", iuhf
 
 
+HEREDOC_RE = re.compile(r"^cat <<\. *>(\S+)\n(.*?)\n\.\n", re.S | re.M)
+
+
+def parse_zmat_text(text):
+    """parse_zmat_keywords for a ZMAT given as text."""
+    import tempfile
+    with tempfile.NamedTemporaryFile("w", suffix=".zmat") as f:
+        f.write(text + "\n")
+        f.flush()
+        return parse_zmat_keywords(f.name)
+
+
+def classify_script(name, script_path):
+    """CHAIN or SCRIPT for a SCRIPT case (see the module docstring)."""
+    with open(script_path, errors="replace") as f:
+        text = f.read()
+    zmats = [body for target, body in HEREDOC_RE.findall(text) if target == "ZMAT"]
+    code = "\n".join(l.split("#", 1)[0] for l in HEREDOC_RE.sub("", text).splitlines())
+    programs = sorted(set(re.findall(r"\b(x[a-z][a-z0-9_]*)\b", code)) - {"xaces2"})
+    if programs:
+        return "SCRIPT", f"runs {', '.join(programs)} itself, not only xaces2", None
+    sourced = re.findall(r"^\s*\.\s+.*?([\w.-]+)[\"']?\s*$", code, re.M)
+    if sourced:
+        return "SCRIPT", f"sources {sourced[0]}, which runs more than xaces2", None
+    if not zmats or not re.search(r"\bxaces2\b", code):
+        return "SCRIPT", "no xaces2 job with a ZMAT written by the script", None
+    jobs = []
+    for k, body in enumerate(zmats, 1):
+        cat, reason, entrypoint, _ = classify(name, *parse_zmat_text(body))
+        if cat not in RUNNABLE:
+            return "SCRIPT", f"job {k} of {len(zmats)}: {reason}", None
+        jobs.append(entrypoint)
+    return ("CHAIN", f"{len(zmats)} xaces2 job(s) ({', '.join(jobs)}), each through "
+            "script_bin/xaces2", "Script")
+
+
 def main():
     entries = parse_test_results(TEST_RESULTS)
     rows = []
@@ -228,8 +277,9 @@ def main():
         case_dir = os.path.join(CASES, name)
         zmat_path = os.path.join(case_dir, "ZMAT")
         if not os.path.isfile(zmat_path):
-            rows.append((name, "SCRIPT", "chained multi-job case, out of scope for pass 1",
-                         None, None, info["record"], info["value"]))
+            cat, reason, entrypoint = classify_script(
+                name, os.path.join(case_dir, "SCRIPT"))
+            rows.append((name, cat, reason, entrypoint, None, info["record"], info["value"]))
             continue
         kw, starred = parse_zmat_keywords(zmat_path)
         cat, reason, entrypoint, iuhf = classify(name, kw, starred)

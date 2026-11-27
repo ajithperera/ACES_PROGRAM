@@ -5,8 +5,9 @@
 
 They cover what can be checked without the .so: iuhf_from_zmat, the moio
 tables, run()'s argument checks, its work-directory set-up and its reading of
-the worker's result (against a stand-in worker), and the driver checks made
-before anything is called. Every test fails if aces2py gets imported. Only
+the worker's result (against a stand-in worker), the driver checks made
+before anything is called, and the routing of SCRIPT cases (classify_suite's
+CHAIN rule and script_bin/xaces2's refusal of a job pyaces does not run). Every test fails if aces2py gets imported. Only
 the standard library and numpy are used (ccsd has no pytest).
 
 run_tests.sh runs this before run_api_tests.py. The last lines are the same
@@ -26,6 +27,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 import pyaces  # noqa: E402
 from pyaces import runner, drivers, moio  # noqa: E402
 from pyaces._ext import recname  # noqa: E402
+
+PYACES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+sys.path.insert(0, PYACES_DIR)
+import classify_suite  # noqa: E402
 
 
 class NoExtension(unittest.TestCase):
@@ -334,6 +339,87 @@ class Run(NoExtension):
             pyaces.run('scf', 'ZMAT TEXT\n', self.genbas)
         self.assertTrue(os.path.isdir(cm.exception.workdir))
         shutil.rmtree(cm.exception.workdir)
+
+
+# --- SCRIPT cases: CHAIN routing and script_bin/xaces2 --------------------------
+
+SCF_ZMAT = 'H2O\nO\nH 1 R\nH 1 R 2 A\n\nR=0.96\nA=104.5\n\n*ACES2(BASIS=STO-3G,CALC=SCF)\n'
+
+
+def job(zmat, run='xaces2 || exit 1'):
+    return f'cat <<. >ZMAT\n{zmat}.\n{run}\n'
+
+
+class ClassifyScript(NoExtension):
+    def route(self, text):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, 'SCRIPT')
+            with open(path, 'w') as f:
+                f.write(text)
+            return classify_suite.classify_script('case', path)
+
+    def test_chain(self):
+        cat, reason, entry = self.route(
+            'ln -s $GENBAS . || exit 1\n' + job(SCF_ZMAT) + 'mv NEWMOS $USERDIR/x\n'
+            + job(SCF_ZMAT.replace('CALC=SCF', 'CALC=CCSD')))
+        self.assertEqual((cat, entry), ('CHAIN', 'Script'))
+        self.assertIn('2 xaces2 job(s) (Runscf, Runcc)', reason)
+
+    def test_comments_and_zmat_text_do_not_count(self):
+        title = SCF_ZMAT.replace('H2O', 'H2O, the xjoda input of xvmol')
+        cat, _, _ = self.route('# xjoda and xa2proc are not run\n' + job(title))
+        self.assertEqual(cat, 'CHAIN')
+
+    def test_other_programs(self):
+        cat, reason, entry = self.route(job(SCF_ZMAT, 'xjoda && xrunpccd || exit 1'))
+        self.assertEqual((cat, entry), ('SCRIPT', None))
+        self.assertIn('runs xjoda, xrunpccd itself', reason)
+
+    def test_sourced_check(self):
+        cat, reason, _ = self.route(job(SCF_ZMAT, '. "$(dirname "$0")/../../check.sh"'))
+        self.assertEqual(cat, 'SCRIPT')
+        self.assertIn('sources check.sh', reason)
+
+    def test_excluded_job(self):
+        cat, reason, _ = self.route(
+            job(SCF_ZMAT) + job(SCF_ZMAT.replace('CALC=SCF', 'CALC=SCF,VIB=EXACT')))
+        self.assertEqual(cat, 'SCRIPT')
+        self.assertTrue(reason.startswith('job 2 of 2: VIB=EXACT'), reason)
+
+    def test_no_job(self):
+        self.assertEqual(self.route('cat <<. >GUESS\n1\n.\n')[0], 'SCRIPT')
+
+    def test_higher_order_props(self):
+        kw, starred = classify_suite.parse_zmat_text(
+            SCF_ZMAT.replace('CALC=SCF', 'CALC=CCSD,PROPS=EOM_NLO'))
+        self.assertEqual(classify_suite.classify('case', kw, starred)[0], 'EXCLUDED')
+        kw, starred = classify_suite.parse_zmat_text(
+            SCF_ZMAT.replace('CALC=SCF', 'CALC=CCSD,PROPS=FIRST_ORDER'))
+        self.assertEqual(classify_suite.classify('case', kw, starred)[0], 'CC')
+
+
+class ScriptXaces2(NoExtension):
+    """script_bin/xaces2 refuses, before loading anything, a job pyaces does not run."""
+    XACES2 = os.path.join(PYACES_DIR, 'script_bin', 'xaces2')
+
+    def run_in(self, zmat):
+        import subprocess
+        with tempfile.TemporaryDirectory() as d:
+            if zmat is not None:
+                with open(os.path.join(d, 'ZMAT'), 'w') as f:
+                    f.write(zmat)
+            return subprocess.run([sys.executable, self.XACES2], cwd=d,
+                                  capture_output=True, text=True)
+
+    def test_excluded_job(self):
+        r = self.run_in(SCF_ZMAT.replace('CALC=SCF', 'CALC=SCF,VIB=EXACT'))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn('@PYACES_XACES2: pyaces does not run this job: VIB=EXACT', r.stdout)
+
+    def test_no_zmat(self):
+        r = self.run_in(None)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn('@PYACES_XACES2: no ZMAT', r.stdout)
 
 
 def main():
