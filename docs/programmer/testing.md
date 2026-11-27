@@ -89,6 +89,9 @@ TIMEOUT.
 Geometry optimizations (category OPT) run as `Optimize`: one `Init()` and
 `Rungrads` per child process, the loop `xaces2` runs with `xjoda`, until
 Joda reports convergence.
+A SCRIPT case whose jobs are all `xaces2` runs pyaces can do (category
+CHAIN) runs its script as this suite does, with `pyaces/script_bin/xaces2`
+first on `PATH`: each job runs through `aces2py` in a process of its own.
 
 `pyaces/tests/run_api_tests.py` tests the in-process API itself: JOBARC
 records (numeric and character), the RHF and UHF SCF drivers, two branches of
