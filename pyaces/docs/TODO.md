@@ -25,7 +25,6 @@ For background and rationale, see the [improvement plan](pyaces_improvements_en.
 |---|---|---|---|---|---|
 | T-01 | Per-module partial links that resolve names as the classic build does | correctness | high | large | 4 |
 | T-08 | Incremental build | build | low | large | 4 |
-| T-26 | Python unit tests that need no build | tests | low | small | 7 |
 | T-27 | Clean up the `a2_*.F` copies | cleanup | low | medium | 7 |
 | T-28 | Gradient path (`rungrads`) | feature | medium | large | 4 |
 | T-29 | Chained multi-job SCRIPT cases | feature | low | large | 4 |
@@ -84,13 +83,7 @@ The stage 6 items were finished: T-21 on 2026-11-13, T-22 on 2026-11-14, T-23 an
 
 ## Stage 7 — second review: cleanup
 
-T-25 was finished on 2026-11-17. See [DONE.md](DONE.md).
-
-### T-26. Python unit tests that need no build
-- **Priority / size:** low / small
-- **Problem:** `iuhf_from_zmat`, `moio` and `run()`'s result parsing can be tested without the `.so`, but are not.
-- **To do:** add tests that never load the `.so` and run them before `run_api_tests.py`.
-- **Files:** `pyaces/tests/`
+T-25 was finished on 2026-11-17, T-26 on 2026-11-18. See [DONE.md](DONE.md).
 
 ### T-27. Clean up the `a2_*.F` copies
 - **Priority / size:** low / medium

@@ -15,6 +15,19 @@ Items that came from [TODO.md](TODO.md) keep their number (`T-<n>`); work that w
 
 ---
 
+### T-26. Python unit tests that need no build (2026-11-18)
+- **Commits:** `e10626a9` (code), `69279071` (manual, user and testing chapters)
+- **What changed:**
+  - New `pyaces/tests/unit_tests.py`, 24 tests that never import `aces2py` (each test fails if it does) and use only the standard library and numpy (unittest, since ccsd has no pytest):
+    - `iuhf_from_zmat`: the RHF default, the `REF`/`REFERENCE` keywords, `QRHF_GENERAL` with and without `MAKERHF`, and `#` comment lines (the commented-out `#REF=UHF` of 035.ccsd).
+    - `moio`: lookups, the documented repeated labels and numbers kept as lists, and the table shape. `recname` padding and the over-long name.
+    - The driver checks of T-23 that run before the Fortran is called: a stage before `init`, anything after `run_ee`, a closed or already open JOBARC, `run_ee(2)`, and `_parts` for the branches that do not read JOBARC.
+    - `run()` against a stand-in worker that takes the same arguments as `pyaces_run_case.py`: the refused arguments (no work directory is made), success with `records`/`iuhf`/dtypes, the arguments passed to the worker (`auto` for `iuhf=None`), the work directory (ZMAT text or path, the GENBAS link and the ECPDATA link only when one is beside GENBAS), temporary directories (removed, kept with `keep=True` or on failure), and the failures `RUNCC_FAILED` (tagged), `NO_RESULT_FILE`, `CRASH` (SIGABRT) and `TIMEOUT`.
+  - The last lines are the same `=== Summary ===` block as `run_api_tests.py`. `run_tests.sh pyaces` runs it before the API tests (log `build_logs/unified_test_pyaces_unit.log`) and prints it as the `py-unit` row before `py-api`.
+- **Verification:**
+  - Local (ifort 2024.0; Python only, no rebuild): pyaces 60/60 with every `got=` value unchanged, py-unit 24/24, py-api 16/16.
+  - ccsd (ifx 2023.2, PBS 8850, pyaces only): audit 269, pyaces 60/60, py-unit 24/24 (the first run under ccsd's Python 3.12), py-api 16/16. All 60 `got=` values are the same as the local run.
+
 ### T-25. `run()` results through a file, array records (2026-11-17)
 - **Commits:** `533b4300` (code), `d3a2f0b9` (manual)
 - **What changed:**
