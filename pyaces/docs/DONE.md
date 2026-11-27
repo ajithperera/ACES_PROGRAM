@@ -15,6 +15,27 @@ Items that came from [TODO.md](TODO.md) keep their number (`T-<n>`); work that w
 
 ---
 
+### T-29. Chained multi-job SCRIPT cases (2026-11-28)
+- **Commits:** `7fd09fa4` (code), `8795bc1d` (manual)
+- **What changed:**
+  - The 31 SCRIPT cases, sorted by kind:
+    - 8 run only `xaces2` jobs that pyaces can do. Each now runs as category CHAIN: `basis_fallback_h2o`, `s_039`, `s_108`, `s_040`, `s_119c/d/e` and `s_122a.bw`.
+    - 11 run other programs themselves: xjoda with xrunpccd or xoorot (the 9 OO-pCCD cases), xa2proc (IRC), or the parallel finite-difference loop (`s_001h`).
+    - 5 source `erdgrad_check.sh` (ERD against xvdint).
+    - 7 have a job pyaces does not run: VIB (`s_034`, `s_038`, `s_075a`, `s_119b`), `HFSTABILITY=FOLLOW` (`s_119a`), and `PROPS=EOM_NLO` (`s_075b/c`, the new higher-order properties rule).
+  - No new driver: `pyaces/script_bin/xaces2` stands in for xaces2. The suite runner runs the case's SCRIPT as the aces2 suite does (`sh`, `GENBAS`, `ECPDATA`, `USERDIR` outside the work directory), with `script_bin` first on PATH. The script's own steps are unchanged: the files it writes, what it saves to `USERDIR` and moves back, its cleanups. Each `xaces2` job is classified with `classify()` and run by `pyaces_run_case.py` in a process of its own. A job pyaces does not run stops with `@PYACES_XACES2` instead of falling back to the real xaces2. Then the new `Readrec` entry reads the record from the JOBARC the script leaves, where the aces2 suite reads it with xa2proc.
+  - `pyaces_run_case.py` closes JOBARC (`Acesjafin`) when it finishes, as every ACES II program ends with `aces_fin`. Before, the next job and `Readrec` found an unfinalized archive without `TOTENERG`.
+  - `classify_suite.py`:
+    - `classify_script()`: a SCRIPT is CHAIN when, with its heredocs and comments removed, it names no ACES II program but `xaces2` and sources nothing, and every ZMAT it writes classifies as runnable. Otherwise it stays SCRIPT, with the reason.
+    - `RUNNABLE`, shared with the runner and the shim.
+    - An exclusion for higher-order properties (`PROPS` other than first order). No ZMAT case uses them.
+  - Unit tests `ClassifyScript` and `ScriptXaces2` (33 in all). Manual: file table, 8.6, 9.1, 9.3, 9.4, 9.6, 10.3, history. `docs/programmer/testing.md`.
+- **Verification:**
+  - Local (ifort 2024.0): pyaces 126/126 (the 118 before with every `got=` unchanged, and 8 CHAIN), py-unit 33/33, py-api 19/19.
+  - All 8 CHAIN energies agree with the classic run to the 10 decimals the aces2 suite log prints. `s_039`'s second job reads `OLDMOS` and the GUESS file (`@READGS-I`).
+  - ccsd: pending (batched after T-08).
+- **Open / notes:** the 23 SCRIPT cases left need programs pyaces has no entry for (xrunpccd's OO-pCCD loop, xa2proc's IRC and parallel finite differences, xerdgrad), or frequencies.
+
 ### T-28. Gradient path: Rungrads and geometry optimization (2026-11-28)
 - **Commits:** `56c3834b` (aces2), `c7dc16f7` (pyaces), `9fe50fcf` (manual)
 - **What changed:**

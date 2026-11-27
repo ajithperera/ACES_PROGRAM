@@ -7,7 +7,7 @@ For background and rationale, see the [improvement plan](pyaces_improvements_en.
 
 - **Number:** `T-<n>`. A number is never reused (a finished item keeps its number in DONE.md).
 - **Priority:** high / medium / low. **Size:** small (a few hours) / medium (about a day) / large (several days, needs a trial implementation).
-- **Done when:** a change counts as finished only after both the local workstation and ccsd show aces2 185/185, pyaces 118/118 and a matching link audit. Add any item-specific criteria to the item.
+- **Done when:** a change counts as finished only after both the local workstation and ccsd show aces2 185/185, pyaces 126/126 and a matching link audit. Add any item-specific criteria to the item.
 - To add an item, copy the template below into the right stage.
 
 ```markdown
@@ -24,7 +24,6 @@ For background and rationale, see the [improvement plan](pyaces_improvements_en.
 | No. | Item | Area | Priority | Size | Stage |
 |---|---|---|---|---|---|
 | T-08 | Incremental build | build | low | large | 4 |
-| T-29 | Chained multi-job SCRIPT cases | feature | low | large | 4 |
 
 ## Stage 1 — low risk, immediate payoff
 
@@ -40,7 +39,7 @@ The stage 3 items (T-06, T-13, T-14) were finished on 2026-10-23. The existing `
 
 ## Stage 4 — large structural changes (decide after a trial implementation)
 
-T-02 was finished together with T-14's `pyaces.run()`, T-01 on 2026-11-27 and T-28 on 2026-11-28. See [DONE.md](DONE.md).
+T-02 was finished together with T-14's `pyaces.run()`, T-01 on 2026-11-27, T-28 and T-29 on 2026-11-28. See [DONE.md](DONE.md).
 
 ### T-08. Incremental build
 - **Priority / size:** low / large
@@ -48,13 +47,6 @@ T-02 was finished together with T-14's `pyaces.run()`, T-01 on 2026-11-27 and T-
 - **To do:** split the steps and their dependencies with make or meson.
 - **Done when:** rebuilding after a change to one glue file is much faster, and a clean build gives the same result.
 - **Files:** `pyaces/build.sh`
-
-### T-29. Chained multi-job SCRIPT cases
-- **Priority / size:** low / large
-- **Problem:** the 31 SCRIPT cases ("chained multi-job case") are outside the first pass.
-- **To do:** sort them by kind and pick those a Python driver chaining the stages could run.
-- **Done when:** the cases moved over pass in the suite.
-- **Files:** `pyaces/classify_suite.py`, `pyaces/pyaces_suite_runner.py`
 
 ## Stage 5 — second review (2026-11-13): small, immediate payoff
 
