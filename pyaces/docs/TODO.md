@@ -25,7 +25,6 @@ For background and rationale, see the [improvement plan](pyaces_improvements_en.
 |---|---|---|---|---|---|
 | T-01 | Per-module partial links that resolve names as the classic build does | correctness | high | large | 4 |
 | T-08 | Incremental build | build | low | large | 4 |
-| T-27 | Clean up the `a2_*.F` copies | cleanup | low | medium | 7 |
 | T-28 | Gradient path (`rungrads`) | feature | medium | large | 4 |
 | T-29 | Chained multi-job SCRIPT cases | feature | low | large | 4 |
 
@@ -83,14 +82,7 @@ The stage 6 items were finished: T-21 on 2026-11-13, T-22 on 2026-11-14, T-23 an
 
 ## Stage 7 — second review: cleanup
 
-T-25 was finished on 2026-11-17, T-26 on 2026-11-18. See [DONE.md](DONE.md).
-
-### T-27. Clean up the `a2_*.F` copies
-- **Priority / size:** low / medium
-- **Problem:** the eight `a2_*.F` files are aces2 sources with the names changed. In `a2_getlst.F`/`a2_putlst.F` the renaming dropped the leading underscore of `_MAX_IO_GRPS`/`_MAX_IO_FAMS`, so they do not compile with `_ASSERT` on.
-- **To do:** find out why the copies exist, then call the originals directly or generate the copies from them at build time.
-- **Done when:** the common criteria, with every `got=` value unchanged.
-- **Files:** `pyaces/a2_pyf/a2_*.F`, `pyaces/build.sh`
+The stage 7 items were finished: T-25 on 2026-11-17, T-26 on 2026-11-18, T-27 on 2026-11-27. See [DONE.md](DONE.md).
 
 ## Any time — fold into other work
 

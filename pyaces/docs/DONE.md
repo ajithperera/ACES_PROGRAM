@@ -15,6 +15,16 @@ Items that came from [TODO.md](TODO.md) keep their number (`T-<n>`); work that w
 
 ---
 
+### T-27. Clean up the `a2_*.F` copies (2026-11-27)
+- **Commits:** `659c6214` (code), `020efec1` (manual)
+- **What changed:**
+  - Why the copies existed: none of the eight `a2_*.F` files (`a2_getrec`, `a2_putrec`, `a2_getlst`, `a2_putlst`, `a2_getall`, `a2_putall`, `a2_getcrec`, `a2_putcrec`) differed from its aces2 original except in the subroutine name, plus the dropped underscore of `_MAX_IO_GRPS`/`_MAX_IO_FAMS` in `a2_getlst`/`a2_putlst`. The originals each already resolve to a single definition in the `.so`, the acescore one (`getrec`, `putrec`, `getlst`, `putlst`) or the acesutil one (`getall`, `putall`, `getcrec`, `putcrec`). libc4 also defines a `getlst_`, but the link already takes acescore's. So the copies ran the same code under another name.
+  - The eight copies were removed. The 13 wrappers that called them (`*recpy.F`, `getlstpy.F`, `putlstpy.F`, `getallpy.F`, `putallpy.F`, `get1ehpy.F`, `get2ehpy.F`) call the originals. With the copies gone, the `_ASSERT` build no longer breaks.
+  - `-DF_64BIT` stays in `build.sh` so that aces2's headers (`maxbasfn.par`, `mxcbf.par`, ...) mean the same as in aces2's own build. Its comment no longer refers to the copies. The manual's file table, `SOURCES`, `-DF_64BIT` and `Getlstpy` entries were updated to match.
+- **Verification:**
+  - Local (ifort 2024.0, rebuilt): link audit output the same as the previous build, word for word (245 locally), no `a2_*` symbols left in the `.so` and no undefined record/list routines, pyaces 60/60 with every `got=` value unchanged, py-unit 24/24, py-api 16/16.
+  - ccsd (ifx 2023.2, PBS 9103, rebuilt pyaces): audit 269, pyaces 60/60, py-unit 24/24, py-api 16/16, no `a2_*` symbols. All 60 `got=` values are the same as the previous ccsd run and the local run.
+
 ### T-26. Python unit tests that need no build (2026-11-18)
 - **Commits:** `e10626a9` (code), `69279071` (manual, user and testing chapters)
 - **What changed:**
