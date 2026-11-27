@@ -23,7 +23,6 @@ For background and rationale, see the [improvement plan](pyaces_improvements_en.
 
 | No. | Item | Area | Priority | Size | Stage |
 |---|---|---|---|---|---|
-| T-01 | Per-module partial links that resolve names as the classic build does | correctness | high | large | 4 |
 | T-08 | Incremental build | build | low | large | 4 |
 | T-28 | Gradient path (`rungrads`) | feature | medium | large | 4 |
 | T-29 | Chained multi-job SCRIPT cases | feature | low | large | 4 |
@@ -42,14 +41,7 @@ The stage 3 items (T-06, T-13, T-14) were finished on 2026-10-23. The existing `
 
 ## Stage 4 — large structural changes (decide after a trial implementation)
 
-T-02 was finished together with T-14's `pyaces.run()`. See [DONE.md](DONE.md).
-
-### T-01. Per-module partial links that resolve names as the classic build does
-- **Priority / size:** high / large
-- **Problem:** a single `.so` holding about 107 archives is held together by about 60 hand-written rename pairs. A new module or a toolchain change can introduce new collisions, and the audit baseline carries 296 known differences.
-- **To do:** partially link each entry module with its own `ACES_LINK_LISTS` (`ld -r`) and hide every symbol other than the entry point with `objcopy`. Shared COMMON blocks stay global. Try it on one module (e.g. vcc) first.
-- **Done when:** 60/60 with no rename list; the audit differences drop substantially; `.so` size and build time are compared and recorded.
-- **Files:** `pyaces/build.sh`, `aces2/Makefiles/GNUmakefile` (`ACES_LINK_LISTS`)
+T-02 was finished together with T-14's `pyaces.run()`, and T-01 on 2026-11-27. See [DONE.md](DONE.md).
 
 ### T-08. Incremental build
 - **Priority / size:** low / large

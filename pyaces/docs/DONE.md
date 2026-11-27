@@ -15,6 +15,19 @@ Items that came from [TODO.md](TODO.md) keep their number (`T-<n>`); work that w
 
 ---
 
+### T-01. Per-module partial links that resolve names as the classic build does (2026-11-27)
+- **Commits:** `e17298c0` (code), `95ac2c82` (manual)
+- **What changed:**
+  - Each of the 14 modules pyaces enters (`tools/partial.txt`: joda, vmol, vmol2ja, vscf, vtran, intprc, vcc, lambda, hbar, vee, props, vprops, dirmp2, intgrt) is linked on its own by `tools/partial_link.py`: `ld -r -u <entry>` over that module's `ACES_LINK_LISTS` entry, in the classic order. Then every code symbol except the entry points is made local (`objcopy --keep-global-symbols`). Every reference inside `build/part_<module>.o` is bound as in xMODULE. COMMON blocks stay global; data an object defines outright (BLOCK DATA) is made weak, so it merges with the archives' copy.
+  - acescore is left out of the partial links and linked once. A copy per module duplicated `aces_init`'s SAVEd state, and in the trial every case then failed with `@V2JA: Insufficient memory available`.
+  - The final link is the classic one for any program: the pyaces objects and the partial objects, then `LIST_DEF_LIBS` (libr, libr_extn, acesutil, acescore, tools), the MPI stubs, MKL, lb and linpack. BLAS now comes from MKL; lb's reference BLAS used to come first. `-Wl,-Map` records which archive members were pulled.
+  - Removed: the one-group link of about 107 archives, the patched archives (`build/patched_libs`), the MAIN__ localization, the about 60 renames in `tools/localize.txt`, the automatic a2mix/aux/rpa/scrnc renames, runee's `props_` rename, and `tools/common_shadow_baseline.txt`.
+  - `tools/collision_audit.py` was rewritten. `--calls` (calls from pyaces or partial objects bound to data) still fails the build. The report checks COMMON blocks inside the partial objects named like a routine the module calls, and routines that more than one of the shared libraries define. The baseline went from 296 entries to 1: `izero_`, tools' C copy against libr's Fortran one, which do the same thing.
+  - Manual chapters 5 and 6 rewritten; the renames are kept as history in section 5.4.
+- **Verification:**
+  - Local (ifort 2024.0): pyaces 60/60, py-unit 24/24, py-api 16/16. All 60 `got=` values the same as before T-01 to every printed digit. Audit: 0 calls into data, 0 shadows, 1 dup (in the baseline). Suite time 39.1 s → 33.9 s (105.ks 11.2 s → 8.4 s). `.so` 9.9 MB → 11.5 MB. Build about 38 s.
+  - ccsd (ifx 2023.2, PBS 9104, rebuilt pyaces): build OK, import OK, audit the same as locally (0 calls, 0 shadows, 1 dup; it was 269 against 245 locally before), pyaces 60/60, py-unit 24/24, py-api 16/16. All 60 `got=` values the same as the previous ccsd run and the local run. Suite time 42.4 s → 38.8 s. `.so` 10.9 MB.
+
 ### T-27. Clean up the `a2_*.F` copies (2026-11-27)
 - **Commits:** `659c6214` (code), `020efec1` (manual)
 - **What changed:**
