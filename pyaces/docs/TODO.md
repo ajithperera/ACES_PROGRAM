@@ -23,7 +23,7 @@ For background and rationale, see the [improvement plan](pyaces_improvements_en.
 
 | No. | Item | Area | Priority | Size | Stage |
 |---|---|---|---|---|---|
-| T-08 | Incremental build | build | low | large | 4 |
+| — | No open items (2026-11-28) | | | | |
 
 ## Stage 1 — low risk, immediate payoff
 
@@ -39,14 +39,7 @@ The stage 3 items (T-06, T-13, T-14) were finished on 2026-10-23. The existing `
 
 ## Stage 4 — large structural changes (decide after a trial implementation)
 
-T-02 was finished together with T-14's `pyaces.run()`, T-01 on 2026-11-27, T-28 and T-29 on 2026-11-28. See [DONE.md](DONE.md).
-
-### T-08. Incremental build
-- **Priority / size:** low / large
-- **Problem:** every build wipes `gen/` and `build/` and unpacks about 37 archives again.
-- **To do:** split the steps and their dependencies with make or meson.
-- **Done when:** rebuilding after a change to one glue file is much faster, and a clean build gives the same result.
-- **Files:** `pyaces/build.sh`
+T-02 was finished together with T-14's `pyaces.run()`, T-01 on 2026-11-27, T-28 and T-29 on 2026-11-28; T-08 was closed on 2026-11-28 without a change. See [DONE.md](DONE.md).
 
 ## Stage 5 — second review (2026-11-13): small, immediate payoff
 

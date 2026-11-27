@@ -15,6 +15,22 @@ Items that came from [TODO.md](TODO.md) keep their number (`T-<n>`); work that w
 
 ---
 
+### T-08. Incremental build: closed without a change (2026-11-28)
+- **Commits:** none (this entry only)
+- **What changed:** nothing. When the item was written, each build unpacked about 37 archives and patched some of them. T-01 replaced that with per-module partial links (`ld -r`), and a full `pyaces/build.sh` now takes 6.9 s on the local workstation (two runs, 5.1 s user):
+
+  | Step | Time |
+  |---|---|
+  | f2py | 0.4 s |
+  | C | 0.3 s |
+  | Fortran (36 files) | 0.7 s |
+  | 18 partial links and the final link | 1.7 s |
+  | Import test | 0.3 s |
+  | `--calls` check and link audit | 2 s |
+
+  An incremental build could save at most about 4 s, and it would bring back the stale-object risks a clean build avoids: a removed source whose `.o` the `build/*.o` glob still links, or an aces2 header change that no dependency list knows about. Closed by decision (user, 2026-11-28).
+- **Open / notes:** reopen this if the build gets slow again, for example if many more modules are partially linked.
+
 ### T-29. Chained multi-job SCRIPT cases (2026-11-28)
 - **Commits:** `7fd09fa4` (code), `8795bc1d` (manual)
 - **What changed:**
