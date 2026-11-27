@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Classify the ACES II fast test suite (ACES_PROGRAM/aces2/tests/fast) for
-pyaces compatibility. pyaces currently exposes: Runints, Runscf, Runcc, Runhbar,
-Runpccd, Runprops, Runee -- no gradient/Vdens path (rungrads/run1props excluded
-from the pyaces build), so any case requiring an analytic/numerical gradient or
-geometry optimization is out of scope for now. SCRIPT (chained multi-job) cases
-are also out of scope for this first pass -- different driver shape entirely.
+pyaces compatibility. pyaces exposes Runints, Runscf, Runcc, Runhbar, Runpccd,
+Runprops, Runee, Rundirmp2, Runintgrt and Rungrads. Geometry optimizations with
+analytic gradients run as Optimize (category OPT, T-28): pyaces_run_case.py
+runs one Init()+Rungrads cycle per process until Joda reports convergence.
+Numerical gradients, frequencies (VIB) and the gradient routes Rungrads does
+not run are excluded. SCRIPT (chained multi-job) cases are out of scope too --
+different driver shape entirely.
 
   python3 classify_suite.py           # rewrite suite_classification.tsv
   python3 classify_suite.py --check   # exit 1 if the TSV differs from the rules
@@ -100,6 +102,34 @@ def parse_zmat_keywords(zmat_path):
     return kw, starred
 
 
+def opt_unsupported(kw, calc, excite, estate):
+    """Why Rungrads cannot run this optimization's gradients, or None. The
+    same routes Rungrads itself stops on (a2_pyf/rungrads.F)."""
+    if kw.get("GRAD_CALC", "") == "NUMERICAL":
+        return "GRAD_CALC=NUMERICAL (opt_numrcl.F: energies at displaced geometries)"
+    if calc == "ACCSD(T)":
+        return "ACCSD(T) gradients need xlcct after xlambda"
+    if excite not in ("", "NONE") or estate not in ("", "OFF") or any(
+            m in calc for m in EOM_MARKERS):
+        return "EOM gradients (xvee and the EOM densities)"
+    if kw.get("INIT_HESSIAN", "") == "EXACT" or "EVAL_HESS" in kw:
+        return "a Hessian during the optimization (xvdint, xcphf)"
+    if kw.get("INTEGRALS", "") == "ERD":
+        return "INTEGRALS=ERD (xerdints, xerdgrad)"
+    # "direct" is often a bare word ("fock=ao,direct,integrals=gamess"), which
+    # parse_zmat_keywords drops; FOCK=AO and INTEGRALS=GAMESS go with it.
+    if (kw.get("INTEGRALS", "") == "GAMESS" or kw.get("FOCK", "") == "AO"
+            or kw.get("DIRECT", "") == "ON"):
+        return "direct integrals (no xvmol; GAMESS gradients with xscfgrd)"
+    if "DROPMO" in kw:
+        return "frozen-core gradients (DROPMO: runchg and a second xvtran/xintprc)"
+    if kw.get("SCF_TYPE", "") == "KS" or "DFT" in kw.get("SCF_TYPE", ""):
+        return "DFT gradients (xintgrt, xvksdint)"
+    if "FNO_KEEP" in kw:
+        return "FNO"
+    return None
+
+
 def classify(name, kw, starred):
     calc = kw.get("CALC", "SCF")
     ref = kw.get("REFERENCE", kw.get("REF", "RHF"))
@@ -109,14 +139,17 @@ def classify(name, kw, starred):
     estate = kw.get("ESTATE_PROP", "")
     deriv_lvl = kw.get("DERIV_LEV", "")
 
+    # A geometry optimization: starred Z-matrix variables (ACES II's implicit
+    # GEOM_OPT) or a GEOM_OPT keyword. These run as Optimize (T-28) unless a
+    # rule below or in opt_unsupported() excludes them.
+    opt = starred or geom not in ("", "NOOPTIMIZE", "OFF")
+
     reasons = []
-    if starred:
-        reasons.append("starred Z-matrix variable(s) (implicit GEOM_OPT, needs gradients)")
     if vib not in ("", "OFF", "NO"):
         reasons.append(f"VIB={vib} (Hessian/gradient path)")
-    if geom not in ("", "NOOPTIMIZE", "OFF"):
-        reasons.append(f"GEOM={geom} (optimization needs gradients)")
-    if deriv_lvl not in ("", "0"):
+        if starred:
+            reasons.append("starred Z-matrix variable(s) (implicit GEOM_OPT)")
+    if deriv_lvl not in ("", "0") and not (opt and deriv_lvl == "1"):
         reasons.append(f"DERIV_LEV={deriv_lvl}")
     if any(m in calc for m in ("MRCC",)):
         reasons.append("MRCC (already dropped from suite as unsupportable)")
@@ -132,6 +165,9 @@ def classify(name, kw, starred):
     if kw.get("HFSTABILITY", "") == "FOLLOW":
         reasons.append("HFSTABILITY=FOLLOW: precc.F re-runs vtran/intprc off the "
                        "SCFKICK record after the SCF is rotated")
+    if kw.get("SCF_TYPE", "").startswith("OEP"):
+        reasons.append("SCF_TYPE=OEP*: scf_eneg.F runs xintpack and xintpack2vmol "
+                       "before xvscf; pyaces has no entry point for either")
     if kw.get("PROGRAM", "") == "PCCD":
         reasons.append("PROGRAM=PCCD: aces2/main.F hands the job to xrunpccd, which "
                        "runs xjoda again and the OO-pCCD loop; Runpccd does not")
@@ -147,6 +183,14 @@ def classify(name, kw, starred):
 
     if reasons:
         return "EXCLUDED", "; ".join(reasons), None, iuhf
+
+    if opt:
+        why = opt_unsupported(kw, calc, excite, estate)
+        if why:
+            return "EXCLUDED", f"optimization: {why}", None, iuhf
+        what = "starred variables" if starred else f"GEOM_OPT={geom}"
+        return ("OPT", f"{what}, CALC={calc}: Init()+Rungrads per cycle until "
+                "Joda sets JODADONE", "Optimize", iuhf)
 
     if excite not in ("", "NONE") or estate not in ("", "OFF") or any(
         m in calc for m in EOM_MARKERS

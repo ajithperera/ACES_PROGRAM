@@ -84,7 +84,8 @@ PYF_SOURCES="$MAIN/init.F $PYF/dgetrecpy.F $PYF/igetrecpy.F $PYF/dputrecpy.F \
     $PYF/getalldimpy.F $PYF/getreclenpy.F \
     $PYF/get1ehpy.F $PYF/get2ehpy.F $PYF/buildhbar.F $PYF/runints.F \
     $PYF/runscf.F $PYF/runcc.F $PYF/runhbar.F $PYF/runprops.F $PYF/runpccd.F \
-    $PYF/runee.F $PYF/rundirmp2.F $PYF/runintgrt.F $PYF/acesjafin.F $PYF/acesjainit.F"
+    $PYF/runee.F $PYF/rundirmp2.F $PYF/runintgrt.F $PYF/rungrads.F \
+    $PYF/acesjafin.F $PYF/acesjainit.F"
 
 # Full source list for compilation+linking (everything the above call, plus
 # their internal Fortran-level dependencies, actually need at link time).
@@ -92,7 +93,7 @@ SOURCES=""
 for f in $PYF/*.F; do
     base=$(basename "$f" .F)
     case "$base" in
-        rungrads|run1props|run) continue ;;
+        run1props|run) continue ;;
     esac
     SOURCES="$SOURCES $f"
 done

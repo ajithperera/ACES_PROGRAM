@@ -13,7 +13,7 @@ Fortran entry point chooses its branch (IIII on disk, the SCFEVCA0 and
 CC_DONE records) -- and raises RuntimeError, before calling anything, if one
 of them already ran in this process. Allowed sequences include
 init/run_ints/run_scf, init/run_scf/run_cc, init/run_scf/run_hbar,
-init/run_scf/run_dirmp2 and init/run_cc/run_props.
+init/run_scf/run_dirmp2, init/run_cc/run_props and init/run_grads.
 
 The state is this process's; a new process in the same directory starts
 afresh (the Fortran then skips what JOBARC says is done).
@@ -51,6 +51,8 @@ def _parts(stage):
         return {stage} if _have('SCFEVCA0') else {'ints', 'scf', stage}
     if stage == 'props':
         return {'props'}
+    if stage == 'grads':                     # Rungrads: always from the integrals
+        return {'ints', 'scf', 'cc', 'grads'}
     raise ValueError(stage)
 
 
@@ -137,6 +139,16 @@ def run_dirmp2(iuhf=None):
 
 def run_intgrt(iuhf=None):
     _stage('intgrt', 'Runintgrt', iuhf)
+
+
+def run_grads(iuhf=None):
+    """Single-point analytic gradient (Rungrads): integrals, SCF and, for a
+    correlated CALC, the CC, Lambda, density and back-transformation stages,
+    then vdint. Leaves GRADIENT (3*NATOMS, computational order) in JOBARC.
+    The only stage after init(). Routes it does not run (DFT, EOM, ACCSD(T),
+    frozen core, numerical or ERD gradients, ...) end the process with an
+    @RUNGRADS message. A geometry optimization is run('opt', ...)."""
+    _stage('grads', 'Rungrads', iuhf)
 
 
 def run_ee(iuhf=None):

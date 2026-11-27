@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Drive pyaces_run_case.py over every SCF/CC/EOM/PCCD case classified as
+"""Drive pyaces_run_case.py over every SCF/CC/EOM/PCCD/KS/OPT case classified as
 pyaces-compatible by classify_suite.py. Fresh subprocess per case, fresh
 isolated working dir per case (ZMAT copied in, GENBAS and ECPDATA symlinked).
 """
@@ -32,7 +32,7 @@ def main():
     with open(CLASSIFICATION) as f:
         rows = list(csv.DictReader(f, delimiter="\t"))
 
-    candidates = [r for r in rows if r["category"] in ("SCF", "CC", "EOM", "PCCD", "KS")]
+    candidates = [r for r in rows if r["category"] in ("SCF", "CC", "EOM", "PCCD", "KS", "OPT")]
     if CASE_FILTER:
         candidates = [r for r in candidates if r["name"] in CASE_FILTER]
 

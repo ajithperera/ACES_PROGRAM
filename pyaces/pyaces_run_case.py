@@ -16,7 +16,9 @@ plus "_iuhf" -- and prints PYACES_CASE_RESULT: SUCCESS last, so a SUCCESS
 line means the file is complete. The log lines (PYACES_CASE_VALUE, the
 SUCCESS value) are what pyaces_suite_runner.py reads and did not change.
 
-entrypoint is one of Runscf / Runcc / Runpccd / Runee.
+entrypoint is an aces2py Run* entry (Runscf, Runcc, Rungrads, Runee, ...) or
+Optimize, a geometry optimization: one Init()+Rungrads cycle per child process
+(entrypoint Optcycle), as xaces2 runs xjoda and the gradient programs.
 Runee is self-contained (calls Joda_()/aces_init() itself, same as Init()
 does) -- skip Init() for it, call Runee directly. All others: Init() first.
 
@@ -167,8 +169,75 @@ def run_fno_preliminary_pass():
     print("PYACES_CASE: FNO preliminary pass complete")
 
 
+# Geometry optimization (T-28): the loop of aces2/aces2/opt_anyltcl.F, one
+# cycle per child process ("Optcycle"), because the modules assume they run
+# once per process. A cycle is what the classic loop does between two
+# xjoda runs: Init() (Joda_ takes the step from the GRADIENT of the cycle
+# before, or reads ZMAT the first time), then, unless Joda set JODADONE,
+# Rungrads at the new geometry. When Joda finds the geometry converged it
+# ends that process itself. The parent reads the records of the last
+# cycle, as xaces2 leaves them.
+OPT_MAX_CYCLES = 200          # a stop for a loop joda never ends; OPT_MAXCYC ends it first
+OPT_TAG = "PYACES_OPT_CYCLE:"
+
+
+def _int_record(name):
+    n = int(aces2py.Getreclenpy(name.ljust(8)))
+    if n < 1:
+        return None
+    a = np.zeros(n, dtype=np.int64)
+    aces2py.IGetrecpy(name.ljust(8), a)
+    return a
+
+
+def run_optimization():
+    for cycle in range(1, OPT_MAX_CYCLES + 1):
+        print(f"PYACES_CASE: optimization cycle {cycle}", flush=True)
+        r = subprocess.run([sys.executable, "-u", os.path.abspath(__file__), ".",
+                            "Optcycle", "auto" if IUHF is None else str(IUHF), RECORD],
+                           capture_output=True, text=True, errors="replace")
+        sys.stdout.write(r.stdout)
+        sys.stdout.write(r.stderr)
+        tags = [l.split(OPT_TAG, 1)[1].strip() for l in r.stdout.splitlines()
+                if l.startswith(OPT_TAG)]
+        # At convergence Joda_ itself ends the process (summary.F: JODADONE=1,
+        # aces_ja_fin, STOP), as xjoda ends; the parent checks JODADONE.
+        if r.returncode == 0 and not tags:
+            return cycle
+        if r.returncode != 0 or tags[-1] != "STEP":
+            raise RuntimeError(f"optimization cycle {cycle} failed (exit {r.returncode})")
+    raise RuntimeError(f"no convergence in {OPT_MAX_CYCLES} cycles")
+
+
+if ENTRYPOINT == "Optcycle":
+    try:
+        aces2py.Init()
+        if IUHF is None:
+            IUHF = 0 if _int_record("IFLAGS")[10] == 0 else 1
+        aces2py.Rungrads(IUHF)
+        # As opt_anyltcl.F before it runs xjoda: DIRTYFLG=0. Then close
+        # JOBARC, which writes JAINDX, for the next cycle's Init().
+        aces2py.Iputrecpy("DIRTYFLG", np.zeros(1, dtype=np.int64))
+        aces2py.Acesjafin()
+        print(f"{OPT_TAG} STEP")
+    except SystemExit:
+        raise
+    except Exception:
+        traceback.print_exc()
+        sys.exit(1)
+    sys.exit(0)
+
 try:
-    if ENTRYPOINT != "Runee":
+    if ENTRYPOINT == "Optimize":
+        n = run_optimization()
+        aces2py.Acesjainit()
+        done = _int_record("JODADONE")
+        if done is None or done[0] == 0:
+            raise RuntimeError(f"cycle {n} ended without a step, but JODADONE is not set")
+        print(f"PYACES_CASE: optimization converged, {n - 1} gradients")
+        if IUHF is None:
+            IUHF = 0 if _int_record("IFLAGS")[10] == 0 else 1
+    elif ENTRYPOINT != "Runee":
         print("PYACES_CASE: calling Init()")
         aces2py.Init()
         if IUHF is None:
@@ -185,10 +254,11 @@ try:
         print("PYACES_CASE: Runscf returned OK")
         run_fno_preliminary_pass()
 
-    fn = getattr(aces2py, ENTRYPOINT)
-    print(f"PYACES_CASE: calling {ENTRYPOINT}({IUHF})")
-    fn(IUHF)
-    print(f"PYACES_CASE: {ENTRYPOINT} returned OK")
+    if ENTRYPOINT != "Optimize":
+        fn = getattr(aces2py, ENTRYPOINT)
+        print(f"PYACES_CASE: calling {ENTRYPOINT}({IUHF})")
+        fn(IUHF)
+        print(f"PYACES_CASE: {ENTRYPOINT} returned OK")
 except Exception:
     print(f"PYACES_CASE_RESULT: {ENTRYPOINT.upper()}_FAILED")
     traceback.print_exc()

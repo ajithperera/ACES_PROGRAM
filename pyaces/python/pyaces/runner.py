@@ -28,7 +28,7 @@ _WORKER = os.path.join(_PYACES_DIR, 'pyaces_run_case.py')
 ENTRY_POINTS = {
     'scf': 'Runscf', 'cc': 'Runcc', 'ee': 'Runee', 'pccd': 'Runpccd',
     'dirmp2': 'Rundirmp2', 'ks': 'Runintgrt', 'hbar': 'Runhbar',
-    'props': 'Runprops',
+    'props': 'Runprops', 'grad': 'Rungrads', 'opt': 'Optimize',
 }
 
 
@@ -94,8 +94,11 @@ def run(method, zmat, genbas, iuhf=None, record='TOTENERG', workdir=None,
     """Run one calculation and return Result(value, record, workdir, log,
     records, iuhf).
 
-    method  'scf', 'cc', 'ee', 'pccd', 'dirmp2', 'ks', 'hbar', 'props', or an
-            aces2py entry-point name such as 'Runcc'.
+    method  'scf', 'cc', 'ee', 'pccd', 'dirmp2', 'ks', 'hbar', 'props',
+            'grad' (single-point gradient: ask for the GRADIENT record), 'opt'
+            (geometry optimization, one Init()+Rungrads cycle per process until
+            Joda reports convergence; the records are the last cycle's), or an
+            entry-point name such as 'Runcc'.
     zmat    ZMAT text, or a path to a ZMAT file.
     genbas  path to the GENBAS basis library (symlinked into the work dir).
     ecpdata path to the ECPDATA library (symlinked as ECPDATA; vmol and

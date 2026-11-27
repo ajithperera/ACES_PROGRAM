@@ -53,6 +53,17 @@ ZMATS = {
                '*ACES2\nCALC=CCSD,ECP=ON,SPHERICAL=OFF,BASIS=SPECIAL\n'
                'SCF_CONV=10,CC_CONV=10\n\n'
                'CL:SBKJC\nCL:SBKJC\n\nCL:SBKJC\nCL:SBKJC\n\n',
+    # Gradients (T-28): a single point needs DERIV_LEV=1 and GRAD_CALC.
+    'scf_grad': 'H2O RHF SCF gradient, STO-3G\n' + _H2O +
+                '*ACES2(BASIS=STO-3G,CALC=SCF,DERIV_LEV=1\n'
+                'GRAD_CALC=ANALYTICAL,REF=RHF,MEM_SIZE=1gb,scf_conv=10)\n\n',
+    'ccsd_grad': 'H2O CCSD gradient, STO-3G\n' + _H2O +
+                 '*ACES2(BASIS=STO-3G,CALC=CCSD,DERIV_LEV=1\n'
+                 'GRAD_CALC=ANALYTICAL,REF=RHF,MEM_SIZE=1gb\n'
+                 'cc_conv=10,scf_conv=10)\n\n',
+    'scf_opt': 'H2O RHF SCF optimization, STO-3G\n' +
+               _H2O.replace(' R\n', ' R*\n').replace(' R 2 A', ' R* 2 A*') +
+               '*ACES2(BASIS=STO-3G,CALC=SCF\nREF=RHF,MEM_SIZE=1gb,scf_conv=10)\n\n',
 }
 
 # xaces2 on the ZMATS above.
@@ -63,6 +74,14 @@ E_SCF_631GS = -76.0090093395   # the same with and without symmetry
 E_ECP_SCF = -29.2791196399     # xaces2 2026-11-14
 E_ECP_CCSD = -29.357525419132
 TOL = 1e-8
+# GRADIENT (computational order), xaces2 2026-11-28.
+G_SCF = [0.0, 0.021069461385, -0.028992437748, 0.0, -0.021069461385,
+         -0.028992437748, 0.0, 0.0, 0.057984875495]
+G_CCSD = [0.0, 0.044560451783, -0.053722032804, 0.0, -0.044560451783,
+          -0.053722032804, 0.0, 0.0, 0.107444065608]
+E_SCF_OPT = -74.9659011425
+G_SCF_OPT = [0.0, 1.3597724e-05, 3.313026e-06, 0.0, -1.3597724e-05,
+             3.313026e-06, 0.0, 0.0, -6.626052e-06]
 
 
 def check(cond, what):
@@ -455,6 +474,38 @@ def test_one_electron_c1():
     _one_electron(1)
 
 
+# --- gradients (T-28) ------------------------------------------------------
+
+def _grads(e_ref, g_ref):
+    pyaces.init()
+    pyaces.run_grads()
+    close(scalar('TOTENERG'), e_ref, 'energy')
+    g = pyaces.get_record('GRADIENT')
+    check(g.shape == (9,), f'GRADIENT shape {g.shape}')
+    for i, (a, b) in enumerate(zip(g, g_ref)):
+        close(a, b, f'GRADIENT[{i}]')
+    expect_raise(RuntimeError, pyaces.run_scf, 0)          # SCF already ran
+    expect_raise(RuntimeError, pyaces.run_grads, 0)
+
+
+def test_grads_scf():
+    _grads(E_SCF_RHF, G_SCF)
+
+
+def test_grads_ccsd():
+    _grads(E_CCSD, G_CCSD)
+
+
+def test_run_opt():
+    """A geometry optimization through run(): one process per cycle."""
+    r = pyaces.run('opt', ZMATS['scf_opt'], os.path.realpath('GENBAS'),
+                   records=['GRADIENT'])
+    close(r.value, E_SCF_OPT, 'optimized SCF energy')
+    check('optimization converged' in r.log, 'no convergence line in the log')
+    for i, (a, b) in enumerate(zip(r.records['GRADIENT'], G_SCF_OPT)):
+        close(a, b, f'GRADIENT[{i}] at the last cycle')
+
+
 # --- table -----------------------------------------------------------------
 
 # name -> (ZMAT, function)
@@ -503,6 +554,9 @@ TESTS = {
     'two_electron_631gs_c1': ('scf_631gs_c1', test_two_electron_631gs_c1),
     'ecp_scf': ('cl2_ecp', test_ecp_scf),
     'ecp_run': ('cl2_ecp', test_ecp_run),
+    'grads_scf': ('scf_grad', test_grads_scf),
+    'grads_ccsd': ('ccsd_grad', test_grads_ccsd),
+    'run_opt': ('scf_opt', test_run_opt),
 }
 
 
