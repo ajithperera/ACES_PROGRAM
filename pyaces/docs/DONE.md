@@ -15,6 +15,11 @@ Items that came from [TODO.md](TODO.md) keep their number (`T-<n>`); work that w
 
 ---
 
+### D-2026-11-28a. run(): an ACES II error is ACES_ERROR, no longer CRASH (2026-11-28)
+- **Commits:** `4f88fa6a` (code and test), this one (docs)
+- **What changed:** `aces_exit` ends the worker inside Fortran, before it can print a `PYACES_CASE_RESULT:` tag, and `run()` called every untagged failure `CRASH`, so an input error (exit code 1) and a SIGSEGV had the same status. Found while writing the Korean detail document (a wrong basis name gave `CRASH 1`). Now an untagged failure with a positive exit code is `ACES_ERROR` and one killed by a signal stays `CRASH`; tags, `TIMEOUT` and `NO_RESULT_FILE` are unchanged. The suite runner already told the two apart (`FAIL_CLEAN` / `CRASH`) and is not touched. `CalculationError` docstring and manual 7.7 updated.
+- **Verification:** local: py-unit 34/34 (new `test_aces_error`, a stand-in worker that prints `@ACES_EXIT` and exits 1), py-api 19/19; `run("cc")` with `BASIS=NO-SUCH-BASIS` gives `ACES_ERROR 1`. Python only, so the build, aces2 and the pyaces suite are unaffected. Not run on ccsd.
+
 ### T-08. Incremental build: closed without a change (2026-11-28)
 - **Commits:** none (this entry only)
 - **What changed:** nothing. When the item was written, each build unpacked about 37 archives and patched some of them. T-01 replaced that with per-module partial links (`ld -r`), and a full `pyaces/build.sh` now takes 6.9 s on the local workstation (two runs, 5.1 s user):
