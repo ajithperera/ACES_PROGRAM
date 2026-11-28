@@ -75,6 +75,8 @@ def main():
         iuhf = row["iuhf"]
         record = row["record"]
         ref_value = float(row["ref_value"].replace("D", "E").replace("d", "e"))
+        # aces2's TOLERANCE_OVERRIDES, carried in the TSV (T-30)
+        tol = float(row["tolerance"]) if row.get("tolerance") else TOLERANCE
 
         case_dir = os.path.join(RUN_DIR, name)
         shutil.rmtree(case_dir, ignore_errors=True)
@@ -152,11 +154,14 @@ def main():
                 status = "NO_RESULT"
             else:
                 diff = abs(got - ref_value)
-                if diff <= TOLERANCE:
+                if diff <= tol:
                     status = "PASS"
                 else:
                     status = "MISMATCH"
-                detail = f"got={got:.10f} ref={ref_value:.10f} diff={diff:.2e}"
+                if tol == TOLERANCE:
+                    detail = f"got={got:.10f} ref={ref_value:.10f} diff={diff:.2e}"
+                else:
+                    detail = f"got={got:.10e} ref={ref_value:.10e} diff={diff:.2e} (tol {tol:.0e})"
 
         results.append((name, row["category"], entrypoint, status, detail, elapsed))
         print(f"[{i}/{len(candidates)}] {name:20s} {entrypoint:10s} {status:10s} {detail} ({elapsed:.1f}s)")

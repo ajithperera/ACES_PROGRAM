@@ -5,6 +5,8 @@ ever been exercised for one job per process; running multiple different
 ZMATs in one long-lived process is untested and not worth risking here).
 
 Usage: python3 -u pyaces_run_case.py <workdir> <entrypoint> <iuhf> <record> [<extra>]
+<record> is a JOBARC label, or "<label>#N" to check the record's N-th element
+(1-based; the aces2 suite's "<RECORD> N" lines, T-30) instead of the first.
 <iuhf> is 0, 1, or auto: after Init(), 0 if IFLAGS(11) (REFERENCE) is RHF,
 else 1 -- the rule aces_init uses (Runee sets it from IFLAGS itself).
 <extra> is a JSON list of [name, "f" or "i"] pairs: more records to save
@@ -46,7 +48,9 @@ import subprocess
 import sys
 import traceback
 
-WORKDIR, ENTRYPOINT, IUHF, RECORD = sys.argv[1:5]
+WORKDIR, ENTRYPOINT, IUHF, RECORD_ARG = sys.argv[1:5]
+RECORD, _, NTH = RECORD_ARG.partition("#")
+NTH = int(NTH) if NTH else 1
 IUHF = None if IUHF == "auto" else int(IUHF)
 EXTRA = json.loads(sys.argv[5]) if len(sys.argv) > 5 else []
 RESULT_FILE = "pyaces_result.npz"
@@ -197,7 +201,7 @@ def run_optimization():
     for cycle in range(1, OPT_MAX_CYCLES + 1):
         print(f"PYACES_CASE: optimization cycle {cycle}", flush=True)
         r = subprocess.run([sys.executable, "-u", os.path.abspath(__file__), ".",
-                            "Optcycle", "auto" if IUHF is None else str(IUHF), RECORD],
+                            "Optcycle", "auto" if IUHF is None else str(IUHF), RECORD_ARG],
                            capture_output=True, text=True, errors="replace")
         sys.stdout.write(r.stdout)
         sys.stdout.write(r.stderr)
@@ -284,12 +288,22 @@ def read_record(name, kind):
 
 
 try:
-    dest = np.zeros(1, dtype=np.float64)
-    aces2py.Dgetrecpy(RECORD, dest)
+    if NTH == 1:
+        dest = np.zeros(1, dtype=np.float64)
+        aces2py.Dgetrecpy(RECORD, dest)
+    else:
+        whole = read_record(RECORD, "f")
+        if whole is None or len(whole) < NTH:
+            n = "missing" if whole is None else f"{len(whole)} elements"
+            print(f"PYACES_CASE_RESULT: RECORD_TOO_SHORT {RECORD!r} ({n}, element {NTH} wanted)")
+            sys.exit(1)
+        dest = whole[NTH - 1:NTH]
     print(f"PYACES_CASE_VALUE: {dest[0]!r}")
     if dest[0] == 0.0:
         print("PYACES_CASE_RESULT: RECORD_ZERO_OR_MISSING")
         sys.exit(1)
+except SystemExit:
+    raise
 except Exception:
     print("PYACES_CASE_RESULT: DGETRECPY_FAILED")
     traceback.print_exc()
@@ -320,4 +334,8 @@ except Exception:
     traceback.print_exc()
     sys.exit(1)
 
-print(f"PYACES_CASE_RESULT: SUCCESS {dest[0]:.10f}")
+# An N-th element is a small property (oscillator-strength terms ~1e-8,
+# checked to 1e-11), so it is printed in full; the first element keeps the
+# 10 decimals every earlier case was checked with.
+print(f"PYACES_CASE_RESULT: SUCCESS {dest[0]:.10f}" if NTH == 1
+      else f"PYACES_CASE_RESULT: SUCCESS {float(dest[0])!r}")

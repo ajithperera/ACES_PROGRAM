@@ -406,6 +406,34 @@ class ClassifyScript(NoExtension):
         self.assertEqual(classify_suite.classify('case', kw, starred)[0], 'CC')
 
 
+class SuiteReference(NoExtension):
+    """The aces2 suite's reference line and tolerances as the TSV carries them (T-30)."""
+
+    def write(self, d, name, text):
+        path = os.path.join(d, name)
+        with open(path, 'w') as f:
+            f.write(text)
+        return path
+
+    def test_nth_element(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = self.write(d, 'test_results',
+                              'a zmat.a\nTOTENERG 1\n-1.0\n\nb new (2026-11)\nGEN_OSCS 7\n4.1E-02\n')
+            e = classify_suite.parse_test_results(path)
+        self.assertEqual(e['a']['record'], 'TOTENERG')
+        self.assertEqual(e['b']['record'], 'GEN_OSCS#7')
+        self.assertEqual(e['b']['value'], '4.1E-02')
+
+    def test_tolerance_overrides(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = self.write(d, 'run_tests.py',
+                              'import sys\nsys.exit("not run")\n'
+                              'TOLERANCE_OVERRIDES = {\n    "b": 1e-11,\n}\n')
+            self.assertEqual(classify_suite.tolerance_overrides(path), {'b': 1e-11})
+            self.assertEqual(classify_suite.tolerance_overrides(
+                self.write(d, 'none.py', 'X = 1\n')), {})
+
+
 class ScriptXaces2(NoExtension):
     """script_bin/xaces2 refuses, before loading anything, a job pyaces does not run."""
     XACES2 = os.path.join(PYACES_DIR, 'script_bin', 'xaces2')

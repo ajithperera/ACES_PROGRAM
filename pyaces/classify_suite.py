@@ -19,6 +19,7 @@ first on PATH. Any other script stays SCRIPT, with the reason.
 Every routing decision belongs in classify(), never only in the TSV: an edit
 made by hand there is lost the next time this script runs.
 """
+import ast
 import os
 import re
 import sys
@@ -26,6 +27,7 @@ import sys
 SUITE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "aces2", "tests", "fast")
 CASES = os.path.join(SUITE, "cases")
 TEST_RESULTS = os.path.join(SUITE, "test_results")
+RUN_TESTS = os.path.join(SUITE, "run_tests.py")
 
 # CALC= values that route through Runcc (xvcc handles all of these in the
 # traditional pipeline: MP2 is a VCC-internal special case too).
@@ -55,12 +57,29 @@ def parse_test_results(path):
         # (aces2/tests/fast/run_tests.py reads only the first field too)
         fields = lines[i].split()
         name, src = fields[0], " ".join(fields[1:])
+        # "<RECORD> N": N=1 checks the record's first element, N>1 its N-th
+        # element, carried as "RECORD#N" (as aces2's run_tests.py does)
         record_line = lines[i + 1].split()
         record = record_line[0]
+        if len(record_line) > 1 and int(record_line[1]) > 1:
+            record = f"{record}#{int(record_line[1])}"
         value = lines[i + 2].strip()
         entries[name] = {"src": src, "record": record, "value": value}
         i += 3
     return entries
+
+
+def tolerance_overrides(path=RUN_TESTS):
+    """aces2's per-case TOLERANCE_OVERRIDES, read from run_tests.py without
+    running it. The suite runner takes these; every other case keeps its
+    default tolerance (an empty TSV field)."""
+    with open(path) as f:
+        tree = ast.parse(f.read(), path)
+    for node in tree.body:
+        if (isinstance(node, ast.Assign) and len(node.targets) == 1
+                and getattr(node.targets[0], "id", None) == "TOLERANCE_OVERRIDES"):
+            return ast.literal_eval(node.value)
+    return {}
 
 
 def parse_zmat_keywords(zmat_path):
@@ -272,6 +291,7 @@ def classify_script(name, script_path):
 
 def main():
     entries = parse_test_results(TEST_RESULTS)
+    tols = tolerance_overrides()
     rows = []
     for name, info in sorted(entries.items()):
         case_dir = os.path.join(CASES, name)
@@ -279,11 +299,13 @@ def main():
         if not os.path.isfile(zmat_path):
             cat, reason, entrypoint = classify_script(
                 name, os.path.join(case_dir, "SCRIPT"))
-            rows.append((name, cat, reason, entrypoint, None, info["record"], info["value"]))
+            rows.append((name, cat, reason, entrypoint, None, info["record"], info["value"],
+                         tols.get(name)))
             continue
         kw, starred = parse_zmat_keywords(zmat_path)
         cat, reason, entrypoint, iuhf = classify(name, kw, starred)
-        rows.append((name, cat, reason, entrypoint, iuhf, info["record"], info["value"]))
+        rows.append((name, cat, reason, entrypoint, iuhf, info["record"], info["value"],
+                     tols.get(name)))
 
     counts = {}
     for r in rows:
@@ -296,7 +318,7 @@ def main():
 
     out_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                              "suite_classification.tsv")
-    text = "name\tcategory\treason\tentrypoint\tiuhf\trecord\tref_value\n" + "".join(
+    text = "name\tcategory\treason\tentrypoint\tiuhf\trecord\tref_value\ttolerance\n" + "".join(
         "\t".join("" if x is None else str(x) for x in r) + "\n" for r in rows)
     # --check: report whether the committed TSV is what this script produces,
     # without touching it. Any difference means a rule here and the TSV the
