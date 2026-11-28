@@ -34,8 +34,10 @@ ENTRY_POINTS = {
 
 class CalculationError(RuntimeError):
     """The child process did not produce the records. status is the worker's
-    PYACES_CASE_RESULT tag (e.g. RUNCC_FAILED, RECORD_MISSING) or
-    CRASH/TIMEOUT/NO_RESULT_FILE."""
+    PYACES_CASE_RESULT tag (e.g. RUNCC_FAILED, RECORD_MISSING), or, when the
+    worker left none: ACES_ERROR (it exited with a nonzero code: aces_exit, a
+    STOP or a Fortran runtime error; log_tail has the message), CRASH (killed
+    by a signal, e.g. SIGSEGV), TIMEOUT or NO_RESULT_FILE."""
 
     def __init__(self, message, status, returncode, workdir, log_tail):
         super().__init__(message)
@@ -179,7 +181,8 @@ def run(method, zmat, genbas, iuhf=None, record='TOTENERG', workdir=None,
     elif rc == 0 and m:
         status = 'NO_RESULT_FILE'
     else:
-        status = tag.group(1) if tag else 'CRASH'
+        # aces_exit ends the worker inside Fortran, before it can print a tag
+        status = tag.group(1) if tag else 'CRASH' if rc < 0 else 'ACES_ERROR'
     tail = '\n'.join(text.splitlines()[-25:])
     raise CalculationError(
         f'{entry}(iuhf={"auto" if iuhf is None else iuhf}) failed: {status} (exit {rc}); log in {log_path}',

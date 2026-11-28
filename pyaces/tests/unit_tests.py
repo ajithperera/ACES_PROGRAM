@@ -180,6 +180,9 @@ FAKE_WORKER = textwrap.dedent('''\
         sys.exit(1)
     elif mode == 'crash':
         os.abort()
+    elif mode == 'aces_exit':
+        print(' @ACES_EXIT: An ACES error has occurred.')
+        sys.exit(1)
     elif mode == 'sleep':
         time.sleep(30)
 ''')
@@ -329,6 +332,11 @@ class Run(NoExtension):
     def test_crash(self):
         e = self._fails('crash', 'crash', 'CRASH', -6)              # os.abort(): SIGABRT
         self.assertIn('fake worker', e.log_tail)
+
+    def test_aces_error(self):
+        # aces_exit ends the worker without a tag: a positive exit, not a crash
+        e = self._fails('aces_exit', 'aces_exit', 'ACES_ERROR', 1)
+        self.assertIn('@ACES_EXIT', e.log_tail)
 
     def test_timeout(self):
         self._fails('sleep', 'timeout', 'TIMEOUT', None, timeout=1)
