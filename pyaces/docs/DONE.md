@@ -15,10 +15,22 @@ Items that came from [TODO.md](TODO.md) keep their number (`T-<n>`); work that w
 
 ---
 
+### D-2026-11-29a. Upstream merge of the vee/vprops oscillator-strength fixes (2026-11-29)
+- **Commits:** `ca1b6a44` (merge of upstream `14deaeeb` and `ef2aaa0c`, 46f80794..ef2aaa0c), this one (docs)
+- **What changed:**
+  - Upstream: vee's GENRLIZD_TDENS state-to-state densities and moments, and the beyond-dipole oscillator strengths in vee and vprops. `tablee_bd.F` and `osc_bd_init/fin.F`, `osc_init/fin.F` deleted; `lenvec.F`, `setvec.F`, `setres.F`, `vee_bd_moments.F`, `vee_bd_expnd2a.F`, `r2rmom.F`, `thr_moment.F` added. Six new aces2 cases `h2o_gtdens_*`, and `run_tests.py` checks the N-th element of a record (`GEN_OSCS 7`).
+  - Conflicts: `pyaces/tools/localize.txt` (deleted by T-01, upstream added `rename vee newlst_`) and `collision_baseline.txt` (T-01's three lines, upstream removed the `newlst_` line). Both resolved as ours: with T-01 each partially linked module keeps its own `newlst_` local, so vee's and vcceh's copies no longer meet. The audit shows the same single `izero_` dup as before.
+  - Build trap: the gmake build adds objects to `aces2/vee/libvee.a` (`ar r`) and never removes members, and the preprocessed `.f` of a deleted `.F` stays behind. So after the merge `libvee.a` still held `tablee_bd.o` (a second `SUBROUTINE TABLEE`) and the four `osc_*.o`. Fixed locally by deleting the stale `.f`/`.o` and both `libvee.a` copies; ccsd's job starts with `git clean -fdXq aces2` and had no such problem. After a merge that deletes aces2 sources, clean aces2 first.
+- **Verification:**
+  - Local (ifort 2024.0), clean `libvee.a`: aces2 191/191 (185 plus the six `h2o_gtdens_*`), ring 49/49, pyaces 126/126, py-unit 34/34, py-api 19/19. Audit: 0 calls into data, 0 shadows, 1 dup (in the baseline).
+  - ccsd (ifx 2023.2, PBS 9145, clean aces2 rebuild): the same counts and the same audit. This also verifies D-2026-11-28a on ccsd.
+  - Pushed to origin, ccsd and upstream (`ca1b6a44`).
+- **Open / notes:** the six `h2o_gtdens_*` cases are not in `suite_classification.tsv` yet (T-30).
+
 ### D-2026-11-28a. run(): an ACES II error is ACES_ERROR, no longer CRASH (2026-11-28)
 - **Commits:** `4f88fa6a` (code and test), this one (docs)
 - **What changed:** `aces_exit` ends the worker inside Fortran, before it can print a `PYACES_CASE_RESULT:` tag, and `run()` called every untagged failure `CRASH`, so an input error (exit code 1) and a SIGSEGV had the same status. Found while writing the Korean detail document (a wrong basis name gave `CRASH 1`). Now an untagged failure with a positive exit code is `ACES_ERROR` and one killed by a signal stays `CRASH`; tags, `TIMEOUT` and `NO_RESULT_FILE` are unchanged. The suite runner already told the two apart (`FAIL_CLEAN` / `CRASH`) and is not touched. `CalculationError` docstring and manual 7.7 updated.
-- **Verification:** local: py-unit 34/34 (new `test_aces_error`, a stand-in worker that prints `@ACES_EXIT` and exits 1), py-api 19/19; `run("cc")` with `BASIS=NO-SUCH-BASIS` gives `ACES_ERROR 1`. Python only, so the build, aces2 and the pyaces suite are unaffected. Not run on ccsd.
+- **Verification:** local: py-unit 34/34 (new `test_aces_error`, a stand-in worker that prints `@ACES_EXIT` and exits 1), py-api 19/19; `run("cc")` with `BASIS=NO-SUCH-BASIS` gives `ACES_ERROR 1`. Python only, so the build, aces2 and the pyaces suite are unaffected. ccsd: py-unit 34/34, py-api 19/19 (PBS 9145, with D-2026-11-29a).
 
 ### T-08. Incremental build: closed without a change (2026-11-28)
 - **Commits:** none (this entry only)
