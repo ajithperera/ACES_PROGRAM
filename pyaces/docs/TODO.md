@@ -7,7 +7,7 @@ For background and rationale, see the [improvement plan](pyaces_improvements_en.
 
 - **Number:** `T-<n>`. A number is never reused (a finished item keeps its number in DONE.md).
 - **Priority:** high / medium / low. **Size:** small (a few hours) / medium (about a day) / large (several days, needs a trial implementation).
-- **Done when:** a change counts as finished only after both the local workstation and ccsd show aces2 191/191, pyaces 126/126 and a matching link audit. Add any item-specific criteria to the item.
+- **Done when:** a change counts as finished only after both the local workstation and ccsd show aces2 191/191, pyaces 132/132 and a matching link audit. Add any item-specific criteria to the item.
 - To add an item, copy the template below into the right stage.
 
 ```markdown
@@ -23,7 +23,7 @@ For background and rationale, see the [improvement plan](pyaces_improvements_en.
 
 | No. | Item | Area | Priority | Size | Stage |
 |---|---|---|---|---|---|
-| T-30 | The six `h2o_gtdens_*` cases in the pyaces suite (N-th record element) | suite | medium | small | 8 |
+| — | No open items (2026-11-29) | | | | |
 
 ## Stage 1 — low risk, immediate payoff
 
@@ -55,12 +55,7 @@ The stage 7 items were finished: T-25 on 2026-11-17, T-26 on 2026-11-18, T-27 on
 
 ## Stage 8 — after the 2026-11-29 upstream merge
 
-### T-30. The six `h2o_gtdens_*` cases in the pyaces suite
-- **Priority / size:** medium / small
-- **Problem:** the upstream merge (D-2026-11-29a) added six EOM-CCSD cases, `h2o_gtdens_a1`, `_x`, `_bd_q`, `_bd_o`, `_bd_m`, `_bd_mq`. Their `test_results` entries check the N-th element of a record (`GEN_OSCS 2`, `GEN_OSCS 7`, `QUADMOMC 7`, `ANGLMOMC 8`, ...), and the four `_bd_*` ones use `TOLERANCE_OVERRIDES` 1e-11 in `aces2/tests/fast/run_tests.py`. `classify_suite.py` keeps only the record name, so `classify_suite.py --check` now reports six missing rows, and simply regenerating the TSV would compare element 1 with the N-th element's reference value.
-- **To do:** carry N (and the per-case tolerance) through `classify_suite.py`, the TSV and the suite runner's record read, as aces2's `run_tests.py` does (`RECORD#N`); regenerate the TSV; check that `Runee` gives these records.
-- **Done when:** `--check` is clean; the six cases pass in the pyaces suite (132/132) with every earlier `got=` unchanged; local and ccsd.
-- **Files:** `pyaces/classify_suite.py`, `pyaces/suite_classification.tsv`, `pyaces/pyaces_suite_runner.py`, `aces2/tests/fast/run_tests.py` (reference)
+T-30 was finished on 2026-11-29. See [DONE.md](DONE.md).
 
 ## Any time — fold into other work
 

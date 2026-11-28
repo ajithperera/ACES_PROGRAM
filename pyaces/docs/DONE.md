@@ -15,6 +15,18 @@ Items that came from [TODO.md](TODO.md) keep their number (`T-<n>`); work that w
 
 ---
 
+### T-30. The six `h2o_gtdens_*` cases in the pyaces suite (2026-11-29)
+- **Commits:** `6817848d` (code, tests, TSV), `629a38a1` (manual, `docs/programmer/testing.md`), this one (DONE/TODO)
+- **What changed:**
+  - `classify_suite.py`: a `test_results` line `RECORD N` with N > 1 becomes `RECORD#N` in the `record` column, as aces2's `run_tests.py` carries it. A new `tolerance` column holds the case's entry in aces2's `TOLERANCE_OVERRIDES`, read from `run_tests.py` with `ast` without running it (empty for every other case). TSV regenerated: 191 rows, the six new ones EOM (`Runee`, iuhf 0); every earlier row unchanged but for the empty new column.
+  - `pyaces_run_case.py`: `<record>` may be `<label>#N`. The worker then reads the whole record and checks element N (`RECORD_TOO_SHORT` if it has fewer), and prints SUCCESS with the full value (`repr`) instead of 10 decimals. `pyaces_result.npz` is still keyed by the label. The first-element path is unchanged.
+  - `pyaces_suite_runner.py`: the tolerance is the row's `tolerance` or `TOLERANCE` (1e-6); a case with its own tolerance prints `got=`/`ref=` in exponent form with `(tol …)`.
+  - Unit tests `SuiteReference` (36 in all). Manual 8.6, 9.2, 9.3, 9.6, 10.3, history; `docs/programmer/testing.md`.
+- **Verification:**
+  - Local (ifort 2024.0): pyaces 132/132, every `got=` of the 126 earlier cases unchanged; py-unit 36/36, py-api 19/19. The six new ones: `GEN_OSCS#2` diff 1.9e-12, `GEN_OSCS#7` 1.9e-11 (tol 1e-6), the four `_bd_*` 4e-14 to 2.6e-13 (tol 1e-11).
+  - ccsd (ifx 2023.2, PBS 9150): pyaces 132/132, py-unit 36/36, py-api 19/19; the six agree with the local values to 3e-17 or better, except `GEN_OSCS#7`, about 1e-11 apart (diff 8.2e-12 there).
+  - `classify_suite.py --check`: clean, 191 rows.
+
 ### D-2026-11-29a. Upstream merge of the vee/vprops oscillator-strength fixes (2026-11-29)
 - **Commits:** `ca1b6a44` (merge of upstream `14deaeeb` and `ef2aaa0c`, 46f80794..ef2aaa0c), this one (docs)
 - **What changed:**
@@ -25,7 +37,7 @@ Items that came from [TODO.md](TODO.md) keep their number (`T-<n>`); work that w
   - Local (ifort 2024.0), clean `libvee.a`: aces2 191/191 (185 plus the six `h2o_gtdens_*`), ring 49/49, pyaces 126/126, py-unit 34/34, py-api 19/19. Audit: 0 calls into data, 0 shadows, 1 dup (in the baseline).
   - ccsd (ifx 2023.2, PBS 9145, clean aces2 rebuild): the same counts and the same audit. This also verifies D-2026-11-28a on ccsd.
   - Pushed to origin, ccsd and upstream (`ca1b6a44`).
-- **Open / notes:** the six `h2o_gtdens_*` cases are not in `suite_classification.tsv` yet (T-30).
+- **Open / notes:** the six `h2o_gtdens_*` cases were added to the pyaces suite by T-30.
 
 ### D-2026-11-28a. run(): an ACES II error is ACES_ERROR, no longer CRASH (2026-11-28)
 - **Commits:** `4f88fa6a` (code and test), this one (docs)
