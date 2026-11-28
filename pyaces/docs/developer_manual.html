@@ -57,7 +57,7 @@ li { margin: 2pt 0; }
     <tr><td><b>Repository</b></td><td><code>ACES_PROGRAM/pyaces</code> (GitHub youngchoonpark/ACES, private)</td></tr>
     <tr><td><b>Reference commit</b></td><td>master, 2026-10-23 (TODO stage 1 applied)</td></tr>
     <tr><td><b>Written</b></td><td>2026-10-23</td></tr>
-    <tr><td><b>Verified</b></td><td>pyaces suite 51/51 PASS on the local workstation (oneAPI 2024.0) and the ccsd server (oneAPI 2023.2); 60/60 on both after the 2026-10-30 reclassification and Runpccd fix; 118/118 locally with the optimizations of T-28 (2026-11-28); 126/126 with the chained SCRIPT cases of T-29</td></tr>
+    <tr><td><b>Verified</b></td><td>pyaces suite 51/51 PASS on the local workstation (oneAPI 2024.0) and the ccsd server (oneAPI 2023.2); 60/60 on both after the 2026-10-30 reclassification and Runpccd fix; 118/118 locally with the optimizations of T-28 (2026-11-28); 126/126 with the chained SCRIPT cases of T-29; 132/132 with the six <code>h2o_gtdens_*</code> EOM cases of T-30 (2026-11-29)</td></tr>
     <tr><td><b>Link audit</b></td><td>Since 2026-11-27 (T-01): 0 calls into data, 0 COMMON shadows, 1 baseline entry (<code>izero_</code>). Before: 296 collision-baseline entries, identical on both machines</td></tr>
   </table>
   <p class="small" style="margin-top:30pt">This manual was written from the source code (<code>pyaces/build.sh</code>, <code>a2_pyf/*.F</code>, the generated
@@ -109,7 +109,7 @@ state through files on disk (JOBARC, MOINTS, …). pyaces links those modules in
   <li><b>All integers are 64-bit.</b> aces2 and pyaces are compiled with <code>-i8</code>, and MKL is linked in its ILP64 flavour.</li>
   <li><b>One calculation per process.</b> aces2's COMMON-block state assumes a single use; calling Vtran/Vcc twice in one process has been seen to converge silently to a wrong answer.</li>
   <li><b>The main risk is at link time.</b> Routines that share a name but differ in implementation were harmless when every executable was linked on its own. In one .so they collide, and the linker silently picks one. Each module is therefore linked on its own as its classic executable is (chapter 5), and the link is audited (chapter 6).</li>
-  <li><b>Tests reuse the aces2 fast suite.</b> Of its 185 cases, the 126 that pyaces can run (SCF 9, CC 39, EOM 9, KS 26, PCCD 1, geometry optimizations OPT 34, chained scripts CHAIN 8) are executed and their JOBARC energies compared with the reference values to within 1×10<sup>-6</sup> E<sub>h</sub>.</li>
+  <li><b>Tests reuse the aces2 fast suite.</b> Of its 191 cases, the 132 that pyaces can run (SCF 9, CC 39, EOM 15, KS 26, PCCD 1, geometry optimizations OPT 34, chained scripts CHAIN 8) are executed and their JOBARC records compared with the reference values to within 1×10<sup>-6</sup> (1×10<sup>-11</sup> for four oscillator-strength terms).</li>
 </ul>
 
 <h3>1.2 How to read this manual</h3>
@@ -133,7 +133,7 @@ Before exposing a new Fortran routine or linking another aces2 module, read chap
 <tr><td><code>tools/collision_audit.py</code></td><td><span class="pill">live</span></td><td>The link audit (chapter 6), with <code>collision_baseline.txt</code> (1 entry).</td></tr>
 <tr><td><code>tools/partial.txt</code>, <code>tools/partial_link.py</code></td><td><span class="pill">live</span></td><td>The modules partially linked, with their entry points, and the script that links one (section 5.1).</td></tr>
 <tr><td><code>pyaces_run_case.py</code></td><td><span class="pill">live</span></td><td>Runs one case in its own process, prints the result as marker lines and writes the records to <code>pyaces_result.npz</code> (8.6).</td></tr>
-<tr><td><code>pyaces_suite_runner.py</code></td><td><span class="pill">live</span></td><td>Runs the 126 cases and grades each one PASS/MISMATCH/… (chapter 9).</td></tr>
+<tr><td><code>pyaces_suite_runner.py</code></td><td><span class="pill">live</span></td><td>Runs the 132 cases and grades each one PASS/MISMATCH/… (chapter 9).</td></tr>
 <tr><td><code>script_bin/xaces2</code></td><td><span class="pill">live</span></td><td>The <code>xaces2</code> the CHAIN cases' scripts find first on PATH: it classifies the job's ZMAT and runs it through <code>pyaces_run_case.py</code> (9.4).</td></tr>
 <tr><td><code>classify_suite.py</code>, <code>suite_classification.tsv</code></td><td><span class="pill">live</span></td><td>The table that classifies the aces2 fast-suite cases by category, entry point and reference value, and the script that generates it. <b>The TSV is generated; never edit it by hand</b> (section 9.4).</td></tr>
 <tr><td><code>docs/</code></td><td><span class="pill">live</span></td><td>This manual (HTML source and PDF).</td></tr>
@@ -518,12 +518,13 @@ Doing that in-process would call Vtran/Vcc twice, so the runner does this instea
 
 <h3>8.6 <code>pyaces_run_case.py</code> output protocol</h3>
 <pre><code>python3 -u pyaces_run_case.py &lt;workdir&gt; &lt;entrypoint&gt; &lt;iuhf&gt; &lt;record&gt; [&lt;extra&gt;]
+# record: a JOBARC label, or &lt;label&gt;#N to check its N-th element (1-based) instead of the first
 # iuhf: 0, 1, or auto (after Init(): 0 if IFLAGS(11) is RHF, else 1, as aces_init does)
 # extra: JSON list of [name, "f" | "i"], more records to save (float64 / int64)
 # progress: PYACES_CASE: ...
-# success:  PYACES_CASE_VALUE: &lt;repr&gt;   /   PYACES_CASE_RESULT: SUCCESS &lt;%.10f&gt;
+# success:  PYACES_CASE_VALUE: &lt;repr&gt;   /   PYACES_CASE_RESULT: SUCCESS &lt;%.10f&gt; (&lt;repr&gt; for #N)
 #           and &lt;workdir&gt;/pyaces_result.npz: &lt;record&gt; and each extra record whole, plus _iuhf
-# failure (exit 1): IMPORT_FAILED, &lt;ENTRY&gt;_FAILED, RECORD_ZERO_OR_MISSING, DGETRECPY_FAILED,
+# failure (exit 1): IMPORT_FAILED, &lt;ENTRY&gt;_FAILED, RECORD_ZERO_OR_MISSING, RECORD_TOO_SHORT, DGETRECPY_FAILED,
 #                   RECORD_MISSING '&lt;name&gt;', RESULT_FILE_FAILED
 # entrypoint Readrec: run nothing, open the JOBARC in &lt;workdir&gt; and save the records</code></pre>
 <p>After the file is written the worker closes JOBARC (<code>Acesjafin</code>), as every ACES II program ends with <code>aces_fin</code>: the work directory then holds a finished job that another job or <code>Readrec</code> can open. Until T-29 it was left open, and JOBARC on disk held only what its buffers had flushed.</p>
@@ -557,22 +558,22 @@ cd pyaces && python3 pyaces_suite_runner.py 010a 117b   # selected cases only</c
 <h3>9.2 Grading</h3>
 <table>
 <tr><th style="width:18%">Status</th><th>Condition</th></tr>
-<tr><td>PASS</td><td>Exit code 0 and |computed − reference| ≤ 1×10<sup>-6</sup> E<sub>h</sub> (<code>TOLERANCE</code>, no per-case overrides)</td></tr>
+<tr><td>PASS</td><td>Exit code 0 and |computed − reference| ≤ 1×10<sup>-6</sup> (<code>TOLERANCE</code>), or the case's <code>tolerance</code> column, which carries aces2's <code>TOLERANCE_OVERRIDES</code> (T-30: 1×10<sup>-11</sup> for <code>h2o_gtdens_bd_*</code>, whose values are 10<sup>-6</sup>–10<sup>-8</sup>). Such a case prints <code>got=</code>/<code>ref=</code> in exponent form with <code>(tol …)</code>.</td></tr>
 <tr><td>MISMATCH</td><td>Exit code 0, but the difference exceeds the tolerance</td></tr>
 <tr><td>NO_RESULT</td><td>Exit code 0, but no <code>PYACES_CASE_RESULT: SUCCESS</code> line</td></tr>
 <tr><td>TIMEOUT</td><td>More than 300 seconds</td></tr>
 <tr><td>FAIL_CLEAN</td><td>Positive exit code with a recognised message: an <code>@ROUTINE:</code> banner, "Assertion failed", "did not converge", "forrtl: severe", …</td></tr>
 <tr><td>CRASH</td><td>Killed by a signal (negative code), or a positive exit with no recognised message</td></tr>
 </table>
-<p>Latest result: 126/126 PASS (2026-11-28, local workstation and ccsd; T-29), largest difference 4.95×10<sup>-8</sup> (case 078). Before T-28: 60/60 on both machines.</p>
+<p>Latest result: 132/132 PASS (2026-11-29, local workstation and ccsd; T-30), largest difference 4.95×10<sup>-8</sup> (case 078). 126/126 after T-29; before T-28: 60/60 on both machines.</p>
 
 <h3>9.3 <code>suite_classification.tsv</code></h3>
-<p>Columns: <code>name</code>, <code>category</code>, <code>reason</code>, <code>entrypoint</code>, <code>iuhf</code>, <code>record</code> (the JOBARC record compared, <code>TOTENERG</code> or <code>SCFENEG</code>), <code>ref_value</code> (Fortran E/D format).
+<p>Columns: <code>name</code>, <code>category</code>, <code>reason</code>, <code>entrypoint</code>, <code>iuhf</code>, <code>record</code> (the JOBARC record compared, usually <code>TOTENERG</code> or <code>SCFENEG</code>; <code>RECORD#N</code> for its N-th element, from a <code>test_results</code> line <code>RECORD N</code> with N &gt; 1, as aces2's <code>run_tests.py</code> reads it), <code>ref_value</code> (Fortran E/D format), <code>tolerance</code> (empty, or the case's entry in aces2's <code>TOLERANCE_OVERRIDES</code>, read from <code>run_tests.py</code> with <code>ast</code> without running it).
 The runner only runs rows whose category is SCF, CC, EOM, PCCD, KS, OPT or CHAIN.</p>
 <table>
 <tr><th>Category</th><th>Count</th><th>Entry point / iuhf</th></tr>
 <tr><td>CC</td><td>39</td><td>Runcc (iuhf 0: 16, 1: 20), Rundirmp2 (3)</td></tr>
-<tr><td>EOM</td><td>9</td><td>Runee (0: 6, 1: 3)</td></tr>
+<tr><td>EOM</td><td>15</td><td>Runee (0: 12, 1: 3)</td></tr>
 <tr><td>SCF</td><td>9</td><td>Runscf (0: 6, 1: 3)</td></tr>
 <tr><td>KS</td><td>26</td><td>Runintgrt (0: 17, 1: 9)</td></tr>
 <tr><td>PCCD</td><td>1</td><td>Runpccd (0: 1)</td></tr>
@@ -628,6 +629,7 @@ cd pyaces && python3 tests/unit_tests.py -v Run       # one class, verbose</code
 <tr><td><code>Moio</code></td><td>the lookups, the documented repeats (<code>ia</code> as 14 and 16, <code>HB(MI):MI</code> as 911 and 912, list 7 with two labels), the table entries' types</td></tr>
 <tr><td><code>RecordNames</code>, <code>DriverChecks</code></td><td>record names padded to 8 characters, longer ones refused; the driver checks that come before any Fortran call (a stage before <code>init</code>, after <code>run_ee</code>, with JOBARC closed, <code>open_jobarc</code> twice, <code>run_ee(2)</code>, the branches of <code>_parts</code> that read no record)</td></tr>
 <tr><td><code>ClassifyScript</code>, <code>ScriptXaces2</code></td><td>The CHAIN rule: a script of <code>xaces2</code> jobs is CHAIN with its entry points listed; comments and ZMAT text do not count as programs; another program, a sourced script or an excluded job keeps it SCRIPT with that reason; <code>PROPS=EOM_NLO</code> is excluded and <code>FIRST_ORDER</code> is not. <code>script_bin/xaces2</code> refuses a job pyaces does not run, and a missing ZMAT, with exit 1 and an <code>@PYACES_XACES2</code> line</td></tr>
+<tr><td><code>SuiteReference</code></td><td>A <code>test_results</code> line <code>RECORD N</code> becomes <code>RECORD#N</code> for N &gt; 1 and stays <code>RECORD</code> for 1; <code>TOLERANCE_OVERRIDES</code> is read from a <code>run_tests.py</code> without running it, and a file without one gives none</td></tr>
 <tr><td><code>Run</code></td><td><code>run()</code> against a stand-in worker: refused arguments (nothing is created), the arguments passed to the worker, the work directory (ZMAT, GENBAS link, ECPDATA next to GENBAS or none), temporary directories removed or kept, <code>Result</code> from <code>pyaces_result.npz</code>, and the status for a tagged failure, SUCCESS without the file (<code>NO_RESULT_FILE</code>), a crash and a timeout</td></tr>
 </table>
 <p><code>run_tests.sh pyaces</code> runs them before the API tests (log <code>build_logs/unified_test_pyaces_unit.log</code>) and adds a <code>py-unit</code> row to the roll-up.</p>
@@ -661,7 +663,7 @@ cd pyaces && python3 tests/unit_tests.py -v Run       # one class, verbose</code
 <h3>10.2 Adding a test case</h3>
 <ol>
   <li>Add the case to the aces2 suite: <code>aces2/tests/fast/cases/&lt;name&gt;/ZMAT</code> and a three-line entry in <code>aces2/tests/fast/test_results</code> (<code>name src</code> / <code>RECORD 1</code> / reference value).</li>
-  <li>Run <code>python3 classify_suite.py</code> to regenerate <code>pyaces/suite_classification.tsv</code>, and check the new row (category, entrypoint, iuhf, record, ref_value). If the case is routed wrongly, change <code>classify()</code>, not the TSV. The entry's first line may be <code>name src</code> or just <code>name</code>.</li>
+  <li>Run <code>python3 classify_suite.py</code> to regenerate <code>pyaces/suite_classification.tsv</code>, and check the new row (category, entrypoint, iuhf, record, ref_value, tolerance). If the case is routed wrongly, change <code>classify()</code>, not the TSV. The entry's first line may be <code>name src</code> or just <code>name</code>.</li>
   <li>Check it with <code>PYACES_SUITE_RUN_DIR=... python3 pyaces_suite_runner.py &lt;name&gt;</code>, then read <code>&lt;dir&gt;/run.log</code> and <code>summary.tsv</code>.</li>
   <li>Make sure the full suites (<code>./run_tests.sh aces2 pyaces</code>) still pass.</li>
 </ol>
@@ -669,9 +671,9 @@ cd pyaces && python3 tests/unit_tests.py -v Run       # one class, verbose</code
 <h3>10.3 Checklist after a change</h3>
 <table>
 <tr><th style="width:38%">What changed</th><th>What to verify</th></tr>
-<tr><td>Fortran in a2_pyf / Main</td><td>pyaces build, IMPORT OK, suite 126/126, <code>nm</code> check of the changed objects</td></tr>
-<tr><td><code>tools/partial.txt</code>, <code>partial_link.py</code> or the final link</td><td>Audit (no NEW findings), suite 126/126 with every <code>got=</code> unchanged, then <code>--update</code> if a finding was accepted</td></tr>
-<tr><td>aces2 sources or flags</td><td><code>git clean -fdXq aces2</code>, rebuild aces2 and pyaces, aces2 suite 185/185, pyaces 126/126, audit</td></tr>
+<tr><td>Fortran in a2_pyf / Main</td><td>pyaces build, IMPORT OK, suite 132/132, <code>nm</code> check of the changed objects</td></tr>
+<tr><td><code>tools/partial.txt</code>, <code>partial_link.py</code> or the final link</td><td>Audit (no NEW findings), suite 132/132 with every <code>got=</code> unchanged, then <code>--update</code> if a finding was accepted</td></tr>
+<tr><td>aces2 sources or flags</td><td><code>git clean -fdXq aces2</code>, rebuild aces2 and pyaces, aces2 suite 191/191, pyaces 132/132, audit</td></tr>
 <tr><td>Toolchain / another machine</td><td>All of the above, plus identical audit results on both machines</td></tr>
 </table>
 </section>
@@ -731,6 +733,7 @@ cd pyaces && python3 tests/unit_tests.py -v Run       # one class, verbose</code
 <tr><td>2026-11-27</td><td>T-01: every module pyaces enters is partially linked over its classic link list (<code>tools/partial.txt</code>, <code>partial_link.py</code>); the one-group link, the patched archives, the <code>MAIN__</code> localization and all renames (<code>tools/localize.txt</code>) removed; the final link is <code>LIST_DEF_LIBS</code>, MPI stubs, MKL, lb, linpack, so MKL rather than lb's reference BLAS serves BLAS calls. Suite 60/60 with every <code>got=</code> unchanged, 13% faster; the audit rewritten (chapter 6).</td></tr>
 <tr><td>2026-11-28</td><td>T-28: <code>Rungrads</code> (single-point analytic gradients, SCF and the CC family) and the <code>Optimize</code> loop (8.7); dens, anti, bcktrn and vdint turned into subroutines with PROGRAM wrappers in aces2 and partially linked; suite category OPT (34 optimizations), <code>run_grads()</code>, <code>run("grad")</code>, <code>run("opt")</code>, API tests 19. The TSV regenerated, with the 27 cases of the 2026-11-06 upstream merge: suite 118/118 (aces2 185/185).</td></tr>
 <tr><td>2026-11-28</td><td>T-29: SCRIPT cases whose jobs are all <code>xaces2</code> runs pyaces can do are category CHAIN and run as the aces2 suite runs them, with <code>script_bin/xaces2</code> first on PATH; the worker closes JOBARC when it finishes and has a <code>Readrec</code> entry; higher-order properties excluded. Suite 126/126, py-unit 33.</td></tr>
+<tr><td>2026-11-29</td><td>Upstream merge <code>ca1b6a44</code> (vee/vprops oscillator strengths, six <code>h2o_gtdens_*</code> cases; aces2 191/191). T-30: the TSV carries the N-th record element (<code>RECORD#N</code>) and aces2's per-case tolerance, the worker checks that element; the six cases run as EOM. Suite 132/132 with every earlier <code>got=</code> unchanged, py-unit 36.</td></tr>
 </table>
 
 <h3>12.2 Deployment on the ccsd server</h3>
