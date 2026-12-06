@@ -1851,7 +1851,11 @@ endif
 ## ACTUAL MAKEFILE ##
 #####################
 
-export
+# No blanket `export` here. GNU Make 4.4+ hands exported variables to every
+# $(shell ...), expanding each of them per call; with all variables exported and
+# the $(shell test ...) helpers above, one subdirectory (joda) took over a day
+# to parse. Command-line variables (MACHNAME=..., INTEL_FC=...) still reach the
+# sub-makes through MAKEFLAGS, and recipes only read real environment variables.
 
 .SUFFIXES:
 .SUFFIXES: .${ext_cxx} .${ext_c}   \
