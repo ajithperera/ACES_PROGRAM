@@ -57,6 +57,15 @@ for t in $TARGETS; do
         > "$LOG" 2>&1
       ;;
     aces3)
+      # Each case's scratch is a tempfile dir. Where /tmp is a size- and
+      # quota-limited tmpfs (Ubuntu 26.04's default), the gten_* server backup
+      # files overrun it ("Error writing to file, errorno=122") -- so, unless
+      # the caller chose a TMPDIR, put the scratch on disk instead.
+      if [ -z "${TMPDIR:-}" ] && \
+         [ "$(findmnt -n -o FSTYPE -T /tmp 2>/dev/null)" = tmpfs ]; then
+        export TMPDIR="${XDG_CACHE_HOME:-$HOME/.cache}/aces_program_tmp"
+        mkdir -p "$TMPDIR"
+      fi
       # xaces3 runs the ACES II xjoda, found on PATH.
       ( cd "$ROOT/aces3" && PATH="$ACES2_BIN:$PATH" \
           python3 tests/fast/run_tests.py --jobs "$ACES_PROGRAM_NP" --np "$ACES_PROGRAM_NP" ) \
