@@ -84,7 +84,7 @@ c                 exchange taken from the two-electron integrals
       parameter (fun_num_exch = 7)
       parameter (fun_num_xgrid= 5)
       parameter (fun_num_corr = 7)
-      parameter (fun_num_hyb  = 7)
+      parameter (fun_num_hyb  = 8)
 
       M_REAL
      &    fun_exch(fun_num_exch),fun_corr(fun_num_corr),
@@ -105,7 +105,8 @@ c                 exchange taken from the two-electron integrals
      &    fun_corr_vwn,fun_corr_lyp,fun_corr_pbe,
      &    fun_corr_pw91, fun_corr_wl,fun_corr_wi,fun_corr_vwnrpa,
      &    fun_hyb_b3lyp,fun_hyb_camb3lyp,fun_hyb_camqtp00,
-     &    fun_hyb_camqtp01,fun_hyb_camqtp02,fun_hyb_lcqtp,fun_hyb_qtp17
+     &    fun_hyb_camqtp01,fun_hyb_camqtp02,fun_hyb_lcqtp,fun_hyb_qtp17,
+     &    fun_hyb_cqtp25
 
       character*50
      &    nam_exch(fun_num_exch),nam_corr(fun_num_corr),
@@ -144,6 +145,7 @@ c The hybrids and their coefficients are listed in hybparm.F.
       parameter (fun_hyb_camqtp02 = 5)
       parameter (fun_hyb_lcqtp    = 6)
       parameter (fun_hyb_qtp17    = 7)
+      parameter (fun_hyb_cqtp25   = 8)
 
       common /dftfunc/ fun_exch,fun_corr,fun_hyb,tot_exch,tot_corr,
      &    tot_hyb,ene_exch,ene_corr,ene_hyb,coef_exch,coef_corr,
