@@ -19,6 +19,8 @@ c    cam-qtp-01 Jin and Bartlett, JCP 145, 034107 (2016)
 c    cam-qtp-02 Haiduke and Bartlett, JCP 148, 184106 (2018)
 c    lc-qtp     Haiduke and Bartlett, JCP 148, 184106 (2018)
 c    qtp17      Jin and Bartlett, JCP 149, 064111 (2018)
+c    cqtp25     Mendes, King, Brown, Bartlett and Klobukowski,
+c               JCP 163, 184107 (2025)
 c
 c This table is the only place these values are kept: INITINTGRT,
 c the hybrid energies in NUMINTEFF/NUMINTINT and RSOMEGA (omega for
@@ -102,6 +104,14 @@ c the integral programs VMOL and XERDINTS) all read it.
          cx(fun_exch_lda)=0.38d0
          cc(fun_corr_vwnrpa)=0.20d0
          cc(fun_corr_lyp)=0.80d0
+      else if (ihyb.eq.fun_hyb_cqtp25) then
+         abb='cqtp25'
+         nam='cQTP25'
+         alpha=0.4948d0
+         beta=0.5052d0
+         omega=0.4153d0
+         cc(fun_corr_vwn)=0.4102d0
+         cc(fun_corr_lyp)=0.5898d0         
       else
          write(*,*) '@HYBPARM: no hybrid functional ',ihyb
          call errex
